@@ -10,6 +10,13 @@ export const routes: Routes = [
     loadComponent: () => import('./layout/app-shell.component').then((m) => m.AppShellComponent),
     children: [
       {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./features/dashboard/dashboard-page.component').then(
+            (m) => m.DashboardPageComponent,
+          ),
+      },
+      {
         path: 'requests',
         loadChildren: () =>
           import('./features/requests/requests.routes').then((m) => m.REQUESTS_ROUTES),
@@ -25,7 +32,7 @@ export const routes: Routes = [
             (m) => m.ADMINISTRATION_ROUTES,
           ),
       },
-      { path: '', pathMatch: 'full', redirectTo: 'requests' },
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
     ],
   },
   { path: '**', redirectTo: '' },

@@ -1,147 +1,133 @@
 import { Component } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-shell',
-  imports: [
-    MatButtonModule,
-    MatIconModule,
-    MatListModule,
-    MatSidenavModule,
-    MatToolbarModule,
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-  ],
-  template: `<mat-sidenav-container class="shell"
-    ><mat-sidenav class="nav" mode="side" opened
-      ><a class="brand" routerLink="/requests"
-        ><i>I</i><span>ITSM <b>Console</b></span></a
-      >
-      <p>РАБОЧЕЕ ПРОСТРАНСТВО</p>
-      <mat-nav-list
-        ><a mat-list-item routerLink="/requests" routerLinkActive="active"
-          ><mat-icon matListItemIcon>confirmation_number</mat-icon
-          ><span matListItemTitle>Заявки</span></a
-        ><a mat-list-item routerLink="/assets" routerLinkActive="active"
-          ><mat-icon matListItemIcon>inventory_2</mat-icon><span matListItemTitle>Активы</span></a
-        ></mat-nav-list
-      >
-      <p>СИСТЕМА</p>
-      <mat-nav-list
-        ><a mat-list-item routerLink="/administration" routerLinkActive="active"
-          ><mat-icon matListItemIcon>tune</mat-icon
-          ><span matListItemTitle>Администрирование</span></a
-        ></mat-nav-list
-      ></mat-sidenav
-    ><mat-sidenav-content
-      ><mat-toolbar
-        ><span>Центр управления услугами</span><span class="spacer"></span
-        ><button mat-icon-button aria-label="Уведомления">
-          <mat-icon>notifications_none</mat-icon></button
-        ><button mat-button><span class="avatar">АМ</span>Анна Морозова</button></mat-toolbar
-      >
-      <main><router-outlet /></main></mat-sidenav-content
-  ></mat-sidenav-container>`,
+  imports: [MatIconModule, RouterLink, RouterLinkActive, RouterOutlet],
+  template: `<div class="app-frame">
+    <aside class="sidebar">
+      <nav>
+        <a routerLink="/dashboard" routerLinkActive="active"
+          ><mat-icon>home_outlined</mat-icon><span>Меню</span></a
+        ><a routerLink="/assets" routerLinkActive="active"
+          ><mat-icon>precision_manufacturing</mat-icon><span>Оборудование</span></a
+        ><a routerLink="/requests" routerLinkActive="active"
+          ><mat-icon>account_circle</mat-icon><span>Заявки</span></a
+        ><a href="#reports"><mat-icon>fact_check</mat-icon><span>Отчеты</span></a>
+      </nav>
+      <a class="logout" routerLink="/login"><mat-icon>logout</mat-icon><span>Выход</span></a>
+    </aside>
+    <section class="workarea">
+      <header class="topbar">
+        <div class="search-ghost"></div>
+        <div class="profile"><span>Администратор</span><i>А</i></div>
+      </header>
+      <main><router-outlet /></main>
+    </section>
+  </div>`,
   styles: `
-    .shell {
+    .app-frame {
+      display: grid;
       min-height: 100dvh;
-      background: #f4f7fb;
+      grid-template-columns: 252px 1fr;
+      background: #f1f3f6;
     }
-    .nav {
-      width: 260px;
-      padding: 24px 12px;
-      background: #132235;
-      color: #dce6f3;
-      border: 0;
+    .sidebar {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 101px 28px 24px;
+      background: #fff;
+      border-right: 1px solid #e7ebf0;
     }
-    .brand {
+    .sidebar nav {
+      display: grid;
+      gap: 20px;
+    }
+    .sidebar a {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 0 12px 30px;
-      color: #fff;
-      font-size: 18px;
+      gap: 15px;
+      color: #606d82;
+      font-size: 15px;
       text-decoration: none;
     }
-    .brand i {
-      display: grid;
-      width: 28px;
-      height: 28px;
-      place-items: center;
-      border-radius: 8px;
-      background: #77e0bd;
-      color: #132235;
-      font: 700 19px Georgia;
+    .sidebar mat-icon {
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
     }
-    .nav p {
-      margin: 18px 12px 7px;
-      color: #8194aa;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
+    .sidebar a.active {
+      color: #1769e8;
+      font-weight: 500;
     }
-    .nav mat-nav-list {
-      --mat-list-list-item-label-text-color: #dce6f3;
-      --mat-list-list-item-leading-icon-color: #92a4b9;
+    .logout {
+      margin-top: auto;
     }
-    .nav a[mat-list-item] {
-      margin: 2px 0;
-      border-radius: 8px;
+    .workarea {
+      min-width: 0;
     }
-    .nav .active {
-      background: rgba(119, 224, 189, 0.13);
-      --mat-list-list-item-label-text-color: #fff;
-      --mat-list-list-item-leading-icon-color: #77e0bd;
-    }
-    mat-toolbar {
-      height: 72px;
-      padding: 0 32px;
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 90px;
+      padding: 0 28px;
       background: #fff;
-      border-bottom: 1px solid #e4eaf1;
-      color: #5c6d80;
-      font-size: 13px;
     }
-    .spacer {
-      flex: 1;
+    .search-ghost {
+      width: 352px;
+      height: 40px;
+      border: 1px solid #eef1f5;
+      border-radius: 4px;
     }
-    .avatar {
-      display: inline-grid;
-      width: 28px;
-      height: 28px;
+    .profile {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      color: #1c2532;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .profile i {
+      display: grid;
+      width: 36px;
+      height: 36px;
       place-items: center;
-      margin-right: 8px;
       border-radius: 50%;
-      background: #e6f5ef;
-      color: #156b51;
-      font-size: 10px;
-      font-weight: 700;
+      background: linear-gradient(145deg, #442b23, #c69a83);
+      color: #fff;
+      font: 600 14px Arial;
+      font-style: normal;
     }
     main {
-      max-width: 1440px;
-      margin: auto;
-      padding: 40px 48px;
+      padding: 20px 29px;
     }
-    @media (max-width: 700px) {
-      .nav {
-        width: 68px;
-        padding: 24px 8px;
+    @media (max-width: 760px) {
+      .app-frame {
+        grid-template-columns: 68px 1fr;
       }
-      .brand span,
-      .nav p,
-      .nav span[matListItemTitle] {
+      .sidebar {
+        padding: 101px 20px 24px;
+      }
+      .sidebar span {
+        display: none;
+      }
+      .topbar {
+        padding: 0 18px;
+      }
+      .search-ghost {
+        width: 160px;
+      }
+      .profile span {
         display: none;
       }
       main {
-        padding: 28px 20px;
+        padding: 16px;
       }
-      mat-toolbar {
-        padding: 0 16px;
+      .sidebar a {
+        justify-content: center;
       }
     }
   `,
