@@ -7,6 +7,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   imports: [MatIconModule, RouterLink, RouterLinkActive, RouterOutlet],
   template: `<div class="app-frame">
     <aside class="sidebar">
+      <a class="brand" routerLink="/dashboard"
+        ><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /><span>ITSM</span></a
+      >
       <nav>
         <a routerLink="/dashboard" routerLinkActive="active"
           ><mat-icon>home_outlined</mat-icon><span>Меню</span></a
@@ -37,13 +40,25 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       position: relative;
       display: flex;
       flex-direction: column;
-      padding: 101px 28px 24px;
+      padding: 28px 28px 24px;
       background: #fff;
       border-right: 1px solid #e7ebf0;
     }
     .sidebar nav {
       display: grid;
       gap: 20px;
+      margin-top: 58px;
+    }
+    .brand {
+      gap: 9px !important;
+      color: #1c2532 !important;
+      font-size: 17px !important;
+      font-weight: 700;
+    }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
     }
     .sidebar a {
       display: flex;
@@ -109,10 +124,13 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         grid-template-columns: 68px 1fr;
       }
       .sidebar {
-        padding: 101px 20px 24px;
+        padding: 28px 20px 24px;
       }
       .sidebar span {
         display: none;
+      }
+      .sidebar nav {
+        margin-top: 58px;
       }
       .topbar {
         padding: 0 18px;

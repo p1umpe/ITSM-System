@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 @Component({
   selector: 'app-login-page',
   template: `<main>
-    <div class="brand"><span>ЛОГОТИП</span></div>
+    <div class="brand"><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /></div>
     <section class="login-card">
       <h1>Войдите в систему</h1>
       <label>Логин<input value="wqalkjhgfdS@mail.ru" /></label
@@ -40,10 +40,12 @@ import { Component, signal } from '@angular/core';
       width: 218px;
       height: 262px;
       place-items: center;
-      background: #d8d8d8;
-      color: #000;
-      font-size: 27px;
-      font-weight: 700;
+    }
+    .brand img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
     .login-card {
       display: flex;
@@ -136,7 +138,6 @@ import { Component, signal } from '@angular/core';
       .brand {
         width: 150px;
         height: 180px;
-        font-size: 18px;
       }
       .login-card {
         padding: 28px 32px;
