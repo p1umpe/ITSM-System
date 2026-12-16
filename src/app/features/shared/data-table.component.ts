@@ -76,16 +76,16 @@ import { TableColumn, TableFilter } from './shared-ui.models';
   styles: `
     .table-shell {
       overflow: hidden;
-      border: 1px solid #e3eaf1;
+      border: 1px solid var(--itsm-color-border-soft);
       border-radius: 12px;
-      background: #fff;
+      background: var(--itsm-color-surface);
     }
     .toolbar {
       display: flex;
       align-items: center;
       gap: 12px;
       padding: 16px;
-      border-bottom: 1px solid #e9eef4;
+      border-bottom: 1px solid var(--itsm-color-border-soft);
     }
     .toolbar mat-form-field {
       min-width: 170px;
@@ -95,7 +95,7 @@ import { TableColumn, TableFilter } from './shared-ui.models';
       margin-right: auto;
     }
     .toolbar button {
-      color: #217a62;
+      color: var(--itsm-color-primary);
     }
     .table-scroll {
       overflow-x: auto;
@@ -107,7 +107,7 @@ import { TableColumn, TableFilter } from './shared-ui.models';
     }
     th {
       padding: 13px 20px;
-      color: #77869a;
+      color: var(--itsm-color-text-soft);
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.08em;
@@ -116,8 +116,8 @@ import { TableColumn, TableFilter } from './shared-ui.models';
     }
     td {
       padding: 15px 20px;
-      border-top: 1px solid #edf1f5;
-      color: #2d4054;
+      border-top: 1px solid var(--itsm-color-border-soft);
+      color: var(--itsm-color-text);
       font-size: 14px;
     }
     tbody tr:not(:has(.empty)) {
@@ -126,23 +126,23 @@ import { TableColumn, TableFilter } from './shared-ui.models';
     }
     tbody tr:not(:has(.empty)):hover,
     tbody tr:focus {
-      background: #f2faf7;
+      background: var(--itsm-color-primary-soft);
       outline: none;
     }
     .empty {
       height: 190px;
-      color: #748397;
+      color: var(--itsm-color-text-muted);
       text-align: center;
     }
     .empty mat-icon {
       display: block;
       margin: 0 auto 10px;
-      color: #9acdbd;
+      color: var(--itsm-color-primary);
     }
     footer {
       padding: 13px 20px;
-      border-top: 1px solid #e9eef4;
-      color: #7c8b9d;
+      border-top: 1px solid var(--itsm-color-border-soft);
+      color: var(--itsm-color-text-soft);
       font-size: 12px;
     }
     @media (max-width: 800px) {

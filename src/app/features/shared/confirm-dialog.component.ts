@@ -32,25 +32,24 @@ import { ConfirmDialogData } from './shared-ui.models';
       place-items: center;
       margin: 24px 24px -8px;
       border-radius: 50%;
-      background: #eaf6f0;
-      color: #207b60;
+      background: var(--itsm-color-primary-soft);
+      color: var(--itsm-color-primary);
     }
     .dialog-icon.danger {
-      background: #fff0eb;
-      color: #b15b45;
+      background: var(--itsm-color-danger-soft);
+      color: var(--itsm-color-danger);
     }
     h2 {
-      color: #172638;
-      font:
-        700 24px Georgia,
-        serif;
+      color: var(--itsm-color-text-strong);
+      font-size: 24px;
+      font-weight: 500;
     }
     mat-dialog-content {
-      color: #617187;
+      color: var(--itsm-color-text-muted);
       line-height: 1.55;
     }
     .danger-button {
-      --mat-button-filled-container-color: #b6533c;
+      --mat-button-filled-container-color: var(--itsm-color-danger);
       --mat-button-filled-label-text-color: #fff;
     }
   `,

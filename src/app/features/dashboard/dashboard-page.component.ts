@@ -1,10 +1,17 @@
 import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { ViewStateComponent } from '../shared/view-state.component';
+import { viewStatus } from '../shared/view-status';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [MatIconModule],
-  template: `<section class="asset-summary">
+  imports: [MatIconModule, ViewStateComponent],
+  template: `<app-view-state
+    [status]="status()"
+    emptyTitle="Нет данных"
+    emptyText="Сводка появится, когда появятся активы и заявки."
+    errorText="Не удалось загрузить сводку."
+    ><section class="asset-summary">
       <h1>Текущий актив</h1>
       <div class="summary-grid">
         @for (item of assets; track item.label) {
@@ -39,12 +46,13 @@ import { MatIconModule } from '@angular/material/icon';
           </article>
         }
       </div>
-    </section>`,
+    </section></app-view-state
+  >`,
   styles: `
     .asset-summary,
     .small-card {
       border-radius: 8px;
-      background: #fff;
+      background: var(--itsm-color-surface);
     }
     .asset-summary {
       max-width: 608px;
@@ -57,7 +65,7 @@ import { MatIconModule } from '@angular/material/icon';
     }
     h1 {
       margin: 0 0 20px;
-      color: #3c4350;
+      color: var(--itsm-color-heading);
       font-size: 18px;
       font-weight: 500;
       text-align: center;
@@ -74,7 +82,7 @@ import { MatIconModule } from '@angular/material/icon';
       justify-items: center;
       gap: 9px;
       padding: 6px 18px 10px;
-      border-left: 1px solid #f0f1f4;
+      border-left: 1px solid var(--itsm-color-border-soft);
       text-align: center;
     }
     article:first-child {
@@ -86,13 +94,13 @@ import { MatIconModule } from '@angular/material/icon';
       height: 27px;
       place-items: center;
       border-radius: 5px;
-      background: #eef4ff;
-      color: #3983ff;
+      background: var(--itsm-color-primary-soft);
+      color: var(--itsm-color-primary);
       font-size: 18px;
     }
     .orange {
-      background: #fff3e5;
-      color: #ff992f;
+      background: var(--itsm-color-warning-soft);
+      color: var(--itsm-color-warning);
     }
     .purple {
       background: #f2efff;
@@ -100,7 +108,7 @@ import { MatIconModule } from '@angular/material/icon';
     }
     .green {
       background: #edf8f1;
-      color: #51a86a;
+      color: var(--itsm-color-success);
     }
     b {
       color: #627087;
@@ -109,8 +117,7 @@ import { MatIconModule } from '@angular/material/icon';
     }
     span {
       color: #404756;
-      font-size: 13px;
-      white-space: nowrap;
+      font-size: var(--itsm-text-sm);
     }
     @media (max-width: 760px) {
       .asset-summary {
@@ -128,9 +135,22 @@ import { MatIconModule } from '@angular/material/icon';
         border-left: 0;
       }
     }
+    @media (max-width: 420px) {
+      .summary-grid,
+      .summary-grid.two {
+        grid-template-columns: 1fr 1fr;
+      }
+      article {
+        padding-inline: 8px;
+      }
+      span {
+        font-size: 12px;
+      }
+    }
   `,
 })
 export class DashboardPageComponent {
+  protected readonly status = viewStatus();
   protected readonly assets = [
     { icon: 'savings', value: '120', label: 'Закуплен', tone: '' },
     { icon: 'inventory_2', value: '120', label: 'На складе', tone: 'orange' },

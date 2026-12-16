@@ -6,23 +6,31 @@ import { Component, signal } from '@angular/core';
     <div class="brand"><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /></div>
     <section class="login-card">
       <h1>Войдите в систему</h1>
-      <label>Логин<input value="wqalkjhgfdS@mail.ru" /></label
+      <label>Логин<input class="ui-field" value="wqalkjhgfdS@mail.ru" /></label
       ><label class="password-label"
         >Пароль<a href="#recovery">Восстановить</a>
-        <div [class.invalid]="invalid()" class="password">
+        <div class="ui-password" [class.is-invalid]="invalid()">
           <input
+            class="ui-field"
             [type]="visible() ? 'text' : 'password'"
             placeholder="Введите пароль"
             (input)="invalid.set(false)"
-          /><button type="button" (click)="visible.set(!visible())">
+          /><button
+            type="button"
+            class="ui-icon-button"
+            [attr.aria-label]="visible() ? 'Скрыть пароль' : 'Показать пароль'"
+            (click)="visible.set(!visible())"
+          >
             {{ visible() ? '◉' : '◌' }}
           </button>
         </div></label
       >
       @if (invalid()) {
-        <p class="error">Неверный пароль или имя пользователя</p>
+        <p class="ui-error">Неверный пароль или имя пользователя</p>
       }
-      <button class="submit" (click)="submit()">Вход</button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-block submit" (click)="submit()">
+        Вход
+      </button>
     </section>
   </main>`,
   styles: `
@@ -33,12 +41,12 @@ import { Component, signal } from '@angular/core';
       place-items: center;
       gap: 48px;
       padding: 40px;
-      background: #fff;
+      background: var(--itsm-color-surface);
     }
     .brand {
       display: grid;
-      width: 218px;
-      height: 262px;
+      width: min(218px, 70vw);
+      height: min(262px, 42vh);
       place-items: center;
     }
     .brand img {
@@ -52,82 +60,40 @@ import { Component, signal } from '@angular/core';
       flex-direction: column;
       width: min(400px, 100%);
       padding: 29px 53px 64px;
-      border-radius: 14px;
-      background: #fff;
-      box-shadow: 0 20px 44px rgba(50, 65, 90, 0.1);
+      border-radius: var(--itsm-radius-lg);
+      background: var(--itsm-color-surface);
+      box-shadow: var(--itsm-shadow-card);
     }
     h1 {
       margin: 0 0 21px;
-      color: #192333;
-      font-size: 22px;
+      color: var(--itsm-color-text-strong);
+      font-size: var(--itsm-text-xl);
       line-height: 1.3;
     }
     label {
       display: grid;
       gap: 6px;
       margin-top: 12px;
-      color: #40506a;
+      color: var(--itsm-color-text-muted);
       font-size: 12px;
-    }
-    input {
-      width: 100%;
-      height: 37px;
-      padding: 0 11px;
-      border: 1px solid #d9e0eb;
-      border-radius: 6px;
-      outline: 0;
-      color: #43516a;
-      font: 12px Roboto;
-    }
-    input:focus {
-      border: 2px solid #cbe5ff;
     }
     .password-label {
       grid-template-columns: 1fr auto;
     }
     .password-label > a {
-      color: #1469e8;
+      color: var(--itsm-color-primary);
       font-size: 12px;
       text-decoration: none;
     }
-    .password {
+    .password-label > a:focus-visible {
+      outline: 2px solid var(--itsm-color-primary);
+      outline-offset: 2px;
+    }
+    .ui-password {
       grid-column: 1/-1;
-      display: flex;
-      border: 1px solid #d9e0eb;
-      border-radius: 6px;
-    }
-    .password:focus-within {
-      border: 2px solid #cbe5ff;
-    }
-    .password input {
-      border: 0;
-    }
-    .password button {
-      width: 38px;
-      border: 0;
-      background: #fff;
-      color: #8fa0b6;
-      font-size: 17px;
-    }
-    .password.invalid {
-      border-color: #ff3d47;
-    }
-    .error {
-      margin: 7px 0 -2px;
-      color: #ff3d47;
-      font-size: 11px;
-      text-align: center;
     }
     .submit {
-      height: 39px;
       margin-top: 24px;
-      border: 0;
-      border-radius: 5px;
-      background: #1f70e8;
-      color: #fff;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
     }
     @media (max-width: 700px) {
       main {
@@ -141,6 +107,19 @@ import { Component, signal } from '@angular/core';
       }
       .login-card {
         padding: 28px 32px;
+      }
+    }
+    @media (max-width: 420px) {
+      main {
+        gap: 24px;
+        padding: 24px 16px;
+      }
+      .brand {
+        width: 112px;
+        height: 132px;
+      }
+      .login-card {
+        padding: 24px 16px 28px;
       }
     }
   `,

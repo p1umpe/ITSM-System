@@ -17,7 +17,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           ><mat-icon>precision_manufacturing</mat-icon><span>Оборудование</span></a
         ><a routerLink="/requests" routerLinkActive="active"
           ><mat-icon>account_circle</mat-icon><span>Заявки</span></a
-        ><a href="#reports"><mat-icon>fact_check</mat-icon><span>Отчеты</span></a>
+        ><a routerLink="/reports" routerLinkActive="active"
+          ><mat-icon>fact_check</mat-icon><span>Отчеты</span></a
+        ><a routerLink="/administration" routerLinkActive="active"
+          ><mat-icon>tune</mat-icon><span>Администрирование</span></a
+        >
       </nav>
       <a class="logout" routerLink="/login"><mat-icon>logout</mat-icon><span>Выход</span></a>
     </aside>
@@ -34,15 +38,15 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       display: grid;
       min-height: 100dvh;
       grid-template-columns: 252px 1fr;
-      background: #f1f3f6;
+      background: var(--itsm-color-work);
     }
     .sidebar {
       position: relative;
       display: flex;
       flex-direction: column;
       padding: 28px 28px 24px;
-      background: #fff;
-      border-right: 1px solid #e7ebf0;
+      background: var(--itsm-color-surface);
+      border-right: 1px solid var(--itsm-color-border-soft);
     }
     .sidebar nav {
       display: grid;
@@ -51,7 +55,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     }
     .brand {
       gap: 9px !important;
-      color: #1c2532 !important;
+      color: var(--itsm-color-text-strong) !important;
       font-size: 17px !important;
       font-weight: 700;
     }
@@ -64,7 +68,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       display: flex;
       align-items: center;
       gap: 15px;
-      color: #606d82;
+      color: var(--itsm-color-text-muted);
       font-size: 15px;
       text-decoration: none;
     }
@@ -73,8 +77,12 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       height: 20px;
       font-size: 20px;
     }
+    .sidebar a:focus-visible {
+      outline: 2px solid var(--itsm-color-primary);
+      outline-offset: 3px;
+    }
     .sidebar a.active {
-      color: #1769e8;
+      color: var(--itsm-color-primary);
       font-weight: 500;
     }
     .logout {
@@ -89,19 +97,19 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       justify-content: space-between;
       height: 90px;
       padding: 0 28px;
-      background: #fff;
+      background: var(--itsm-color-surface);
     }
     .search-ghost {
-      width: 352px;
+      width: min(352px, 100%);
       height: 40px;
-      border: 1px solid #eef1f5;
-      border-radius: 4px;
+      border: 1px solid var(--itsm-color-border-soft);
+      border-radius: var(--itsm-radius-sm);
     }
     .profile {
       display: flex;
       align-items: center;
       gap: 20px;
-      color: #1c2532;
+      color: var(--itsm-color-text-strong);
       font-size: 14px;
       font-weight: 600;
     }
@@ -146,6 +154,30 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       }
       .sidebar a {
         justify-content: center;
+      }
+    }
+    @media (max-width: 420px) {
+      .app-frame {
+        grid-template-columns: 52px 1fr;
+      }
+      .sidebar {
+        padding: 16px 8px;
+      }
+      .topbar {
+        height: 64px;
+        gap: 8px;
+        padding: 0 10px;
+      }
+      .search-ghost {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+      }
+      .profile {
+        gap: 0;
+      }
+      main {
+        padding: 12px;
       }
     }
   `,

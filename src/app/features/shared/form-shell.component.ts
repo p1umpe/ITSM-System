@@ -29,17 +29,17 @@ import { MatButtonModule } from '@angular/material/button';
   styles: `
     .form-shell {
       overflow: hidden;
-      border: 1px solid #e3eaf1;
+      border: 1px solid var(--itsm-color-border-soft);
       border-radius: 12px;
-      background: #fff;
+      background: var(--itsm-color-surface);
     }
     header {
       padding: 28px 32px 24px;
-      border-bottom: 1px solid #e9eef4;
+      border-bottom: 1px solid var(--itsm-color-border-soft);
     }
     header p {
       margin: 0 0 7px;
-      color: #29876a;
+      color: var(--itsm-color-primary);
       font-size: 11px;
       font-weight: 700;
       letter-spacing: 0.12em;
@@ -47,13 +47,13 @@ import { MatButtonModule } from '@angular/material/button';
     }
     h1 {
       margin: 0 0 7px;
-      color: #172638;
-      font:
-        700 27px/1.1 Georgia,
-        serif;
+      color: var(--itsm-color-text-strong);
+      font-size: 27px;
+      font-weight: 500;
+      line-height: 1.1;
     }
     header span {
-      color: #728094;
+      color: var(--itsm-color-text-soft);
     }
     .fields {
       display: grid;
@@ -65,14 +65,14 @@ import { MatButtonModule } from '@angular/material/button';
       justify-content: flex-end;
       gap: 8px;
       padding: 18px 32px;
-      border-top: 1px solid #e9eef4;
-      background: #fbfcfe;
+      border-top: 1px solid var(--itsm-color-border-soft);
+      background: var(--itsm-color-canvas);
     }
     footer [formActions] {
       margin-right: auto;
     }
     button[mat-flat-button] {
-      --mat-button-filled-container-color: #1a8164;
+      --mat-button-filled-container-color: var(--itsm-color-primary);
       --mat-button-filled-label-text-color: #fff;
     }
     @media (max-width: 600px) {

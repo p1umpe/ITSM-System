@@ -1,10 +1,18 @@
 import { Component, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { ViewStateComponent } from '../shared/view-state.component';
+import { viewStatus } from '../shared/view-status';
 
 @Component({
   selector: 'app-assets-page',
-  imports: [MatIconModule],
-  template: `<section class="metrics">
+  imports: [MatIconModule, ViewStateComponent],
+  template: `<app-view-state
+    [status]="status()"
+    emptyTitle="Оборудования нет"
+    emptyText="Список активов пуст."
+    errorText="Не удалось загрузить оборудование."
+  >
+    <section class="metrics">
       <h1>Оборудование</h1>
       <div>
         @for (item of totals; track item.label) {
@@ -15,16 +23,19 @@ import { MatIconModule } from '@angular/material/icon';
         }
       </div>
     </section>
-    <section class="list">
-      <header>
+    <section class="ui-card list">
+      <header class="ui-card-header">
         <h1>Оборудование</h1>
-        <div>
-          <button class="primary" (click)="adding.set(true)">Добавить</button
-          ><button class="filter"><mat-icon>filter_list</mat-icon>Фильтры</button>
+        <div class="actions">
+          <button type="button" class="ui-btn ui-btn-primary" (click)="adding.set(true)">
+            Добавить</button
+          ><button type="button" class="ui-btn ui-btn-secondary">
+            <mat-icon>filter_list</mat-icon>Фильтры
+          </button>
         </div>
       </header>
-      <div class="table-scroll">
-        <table>
+      <div class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>Класс</th>
@@ -49,11 +60,14 @@ import { MatIconModule } from '@angular/material/icon';
           </tbody>
         </table>
       </div>
-      <footer><span>Страница 1 из 10</span><button class="filter">Далее</button></footer>
+      <footer>
+        <span>Страница 1 из 10</span
+        ><button type="button" class="ui-btn ui-btn-secondary">Далее</button>
+      </footer>
     </section>
     @if (adding()) {
-      <div class="overlay">
-        <section class="modal">
+      <div class="ui-overlay">
+        <section class="ui-modal">
           <h2>Новое оборудование</h2>
           <div class="upload">
             <span></span>
@@ -75,28 +89,27 @@ import { MatIconModule } from '@angular/material/icon';
               </div>
             }
           </form>
-          <footer>
-            <button class="plain" (click)="adding.set(false)">Отмена</button
-            ><button class="primary" (click)="adding.set(false)">Добавить</button>
+          <footer class="ui-modal-actions">
+            <button type="button" class="ui-btn" (click)="adding.set(false)">Отмена</button
+            ><button type="button" class="ui-btn ui-btn-primary" (click)="adding.set(false)">
+              Добавить
+            </button>
           </footer>
         </section>
       </div>
-    }`,
+    }
+  </app-view-state>`,
   styles: `
-    .metrics,
-    .list {
-      border-radius: 8px;
-      background: #fff;
-    }
     .metrics {
-      padding: 19px 14px 15px;
       margin-bottom: 18px;
+      padding: 19px 14px 15px;
+      border-radius: var(--itsm-radius-md);
+      background: var(--itsm-color-surface);
     }
-    .metrics h1,
-    .list h1 {
+    .metrics h1 {
       margin: 0;
-      color: #404754;
-      font-size: 18px;
+      color: var(--itsm-color-heading);
+      font-size: var(--itsm-text-lg);
       font-weight: 500;
     }
     .metrics > div {
@@ -109,98 +122,39 @@ import { MatIconModule } from '@angular/material/icon';
       gap: 14px;
       min-height: 86px;
       padding: 0 13px;
-      border-left: 1px solid #eef0f4;
+      border-left: 1px solid var(--itsm-color-border-soft);
     }
     .metrics article:first-child {
       border: 0;
     }
     .metrics b {
-      color: #1873ee;
-      font-size: 14px;
+      color: var(--itsm-color-primary);
+      font-size: var(--itsm-text-md);
     }
     .metrics span {
       color: #67738a;
       font-weight: 500;
     }
     .metrics .orange b {
-      color: #f68a25;
+      color: var(--itsm-color-warning);
     }
     .metrics .purple b {
       color: #7d5bd5;
     }
     .metrics .red b {
-      color: #ff6464;
+      color: var(--itsm-color-danger);
     }
     .list {
-      padding: 20px 0 10px;
+      padding-bottom: 10px;
     }
-    .list header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0 19px 14px;
-    }
-    .list header div {
+    .actions {
       display: flex;
       gap: 56px;
     }
-    .primary,
-    .filter,
-    .plain {
-      height: 36px;
-      padding: 0 14px;
-      border: 0;
-      border-radius: 4px;
-      font: 500 13px Roboto;
-      cursor: pointer;
-    }
-    .primary {
-      background: #1f70e8;
-      color: #fff;
-    }
-    .filter {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border: 1px solid #d6dce5;
-      background: #fff;
-      color: #657188;
-    }
-    .filter mat-icon {
+    .actions mat-icon {
+      width: 18px;
+      height: 18px;
       font-size: 18px;
-    }
-    .plain {
-      background: transparent;
-      color: #748198;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th,
-    td {
-      height: 42px;
-      padding: 0 14px;
-      border-top: 1px solid #edf0f4;
-      color: #4c586e;
-      text-align: left;
-    }
-    th {
-      color: #72809a;
-      font-weight: 400;
-    }
-    td.green {
-      color: #0cad66;
-    }
-    td.red {
-      color: #f44646;
-    }
-    td.orange {
-      color: #ef901e;
-    }
-    .table-scroll {
-      overflow-x: auto;
     }
     .list footer {
       display: flex;
@@ -209,29 +163,7 @@ import { MatIconModule } from '@angular/material/icon';
       gap: 104px;
       padding: 10px 11px 0;
       color: #59657a;
-      font-size: 13px;
-    }
-    .overlay {
-      position: fixed;
-      z-index: 3;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      background: rgba(234, 237, 241, 0.81);
-      backdrop-filter: blur(1px);
-    }
-    .modal {
-      width: min(440px, calc(100vw - 32px));
-      padding: 25px 25px 10px;
-      border-radius: 9px;
-      background: #fff;
-      box-shadow: 0 16px 40px rgba(42, 55, 75, 0.08);
-    }
-    h2 {
-      margin: 0;
-      color: #37404e;
-      font-size: 19px;
-      font-weight: 500;
+      font-size: var(--itsm-text-sm);
     }
     .upload {
       display: flex;
@@ -248,12 +180,12 @@ import { MatIconModule } from '@angular/material/icon';
     }
     .upload p {
       color: #8a96ab;
-      font-size: 13px;
+      font-size: var(--itsm-text-sm);
       line-height: 20px;
       text-align: center;
     }
     .upload a {
-      color: #1769e8;
+      color: var(--itsm-color-primary);
     }
     form {
       display: grid;
@@ -264,7 +196,7 @@ import { MatIconModule } from '@angular/material/icon';
       grid-template-columns: 140px 1fr;
       align-items: center;
       color: #4b566b;
-      font-size: 14px;
+      font-size: var(--itsm-text-md);
     }
     .field {
       display: flex;
@@ -273,19 +205,16 @@ import { MatIconModule } from '@angular/material/icon';
       gap: 11px;
       height: 40px;
       padding: 0 13px;
-      border: 1px solid #d6dce6;
-      border-radius: 8px;
+      border: 1px solid var(--itsm-color-border);
+      border-radius: var(--itsm-radius-md);
       color: #a0aabd;
+    }
+    .field:focus-within {
+      border: 2px solid var(--itsm-color-focus);
     }
     .field mat-icon {
       color: #1e2228;
       font-size: 20px;
-    }
-    .modal footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 15px;
-      margin-top: 30px;
     }
     @media (max-width: 760px) {
       .metrics > div {
@@ -295,13 +224,24 @@ import { MatIconModule } from '@angular/material/icon';
       .metrics article:nth-child(3) {
         border-left: 0;
       }
-      .list header div {
-        gap: 8px;
-      }
+      .actions,
       .list footer {
-        gap: 20px;
+        gap: 12px;
       }
-      .modal label {
+    }
+    @media (max-width: 420px) {
+      .ui-card-header,
+      .list footer {
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .actions {
+        width: 100%;
+      }
+      .actions .ui-btn {
+        flex: 1;
+      }
+      .form-row {
         grid-template-columns: 1fr;
         gap: 8px;
       }
@@ -309,6 +249,7 @@ import { MatIconModule } from '@angular/material/icon';
   `,
 })
 export class AssetsPageComponent {
+  protected readonly status = viewStatus();
   protected readonly adding = signal(false);
   protected readonly fields = ['Класс', 'ID', 'Производитель', 'Модель', 'Дата поступления'];
   protected readonly totals = [
@@ -340,6 +281,10 @@ export class AssetsPageComponent {
           ? 'В обработке'
           : 'В работе',
     statusClass:
-      index === 1 || index === 3 || index === 6 ? 'red' : index === 8 ? 'orange' : 'green',
+      index === 1 || index === 3 || index === 6
+        ? 'status-danger'
+        : index === 8
+          ? 'status-warning'
+          : 'status-success',
   }));
 }
