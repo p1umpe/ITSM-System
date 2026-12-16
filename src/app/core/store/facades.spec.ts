@@ -5,7 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { MemoryStorage, MockItsmApi } from '../api/mock/mock-itsm-api';
 import { AssetCardFacade, AssetsFacade } from './assets.facade';
 import { DashboardFacade } from './dashboard.facade';
-import { PortalRequestsFacade } from './requests.facade';
+import { PortalRequestsFacade, RequestCardFacade } from './requests.facade';
 
 async function flush(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 20));
@@ -90,6 +90,19 @@ describe('facades', () => {
     expect(facade.data()?.requests.map((request) => request.number)).toEqual(['SD-1038']);
   });
 
+  it('request card facade loads comments including internal ones', async () => {
+    configure();
+    const facade = TestBed.inject(RequestCardFacade);
+
+    facade.loadRequest('req-1042');
+    await flush();
+
+    expect(facade.status()).toBe('ready');
+    const comments = facade.data()?.request.comments ?? [];
+    expect(comments.some((comment) => comment.internal)).toBe(true);
+    expect(comments.some((comment) => !comment.internal)).toBe(true);
+  });
+
   it('portal facade exposes only the authenticated portal user requests', async () => {
     configure();
     await firstValueFrom(
@@ -103,5 +116,8 @@ describe('facades', () => {
     const requests = facade.data() ?? [];
     expect(requests.length).toBeGreaterThan(0);
     expect(requests.every((request) => request.requesterId === 'user-portal')).toBe(true);
+    const withComments = requests.find((request) => request.id === 'req-1042');
+    expect(withComments?.comments.length).toBeGreaterThan(0);
+    expect(withComments?.comments.every((comment) => !comment.internal)).toBe(true);
   });
 });

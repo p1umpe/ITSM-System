@@ -1,5 +1,6 @@
 import {
   ASSET_STATUS_LABELS,
+  dueAtFor,
   AssetClass,
   AssetHistoryEntry,
   Dictionary,
@@ -289,18 +290,25 @@ export const SEED_DICTIONARIES: Dictionary[] = [
 function seedRequests(): ServiceRequest[] {
   const base = (
     partial: Partial<ServiceRequest> & Pick<ServiceRequest, 'id' | 'number' | 'subject' | 'status'>,
-  ): ServiceRequest => ({
-    description: partial.subject,
-    typeId: 'type-consultation',
-    criticality: 'medium',
-    requesterId: 'user-portal',
-    assigneeId: null,
-    assetId: null,
-    createdAt: daysAgo(1),
-    comments: [],
-    attachmentIds: [],
-    ...partial,
-  });
+  ): ServiceRequest => {
+    const createdAt = partial.createdAt ?? daysAgo(1);
+    const criticality = partial.criticality ?? 'medium';
+    return {
+      description: partial.subject,
+      typeId: 'type-consultation',
+      criticality,
+      requesterId: 'user-portal',
+      assigneeId: null,
+      assetId: null,
+      createdAt,
+      responseDueAt: dueAtFor(createdAt, criticality, 'response'),
+      resolutionDueAt: dueAtFor(createdAt, criticality, 'resolution'),
+      comments: [],
+      attachmentIds: [],
+      fieldValues: {},
+      ...partial,
+    };
+  };
 
   return [
     base({
@@ -312,6 +320,24 @@ function seedRequests(): ServiceRequest[] {
       typeId: 'type-access',
       createdAt: daysAgo(1),
       resolutionDueAt: daysAhead(2),
+      comments: [
+        {
+          id: 'comment-1042-1',
+          requestId: 'req-1042',
+          authorId: 'user-engineer-1',
+          body: 'Направил запрос в сетевой отдел, ожидаем ответ.',
+          internal: true,
+          createdAt: daysAgo(0),
+        },
+        {
+          id: 'comment-1042-2',
+          requestId: 'req-1042',
+          authorId: 'user-portal',
+          body: 'Спасибо, проверю после обеда.',
+          internal: false,
+          createdAt: daysAgo(0),
+        },
+      ],
     }),
     base({
       id: 'req-1041',
@@ -362,6 +388,82 @@ function seedRequests(): ServiceRequest[] {
       typeId: 'type-repair',
       assetId: 'asset-121321',
       createdAt: daysAgo(9),
+    }),
+    base({
+      id: 'req-1043',
+      number: 'SD-1043',
+      subject: 'Перегревается рабочая станция',
+      status: 'new',
+      typeId: 'type-repair',
+      assetId: 'asset-221001',
+      criticality: 'high',
+      requesterId: 'user-portal-2',
+      createdAt: daysAgo(0),
+    }),
+    base({
+      id: 'req-1044',
+      number: 'SD-1044',
+      subject: 'Нужен доступ к VPN',
+      status: 'in-progress',
+      typeId: 'type-access',
+      assigneeId: 'user-engineer-2',
+      createdAt: daysAgo(3),
+    }),
+    base({
+      id: 'req-1045',
+      number: 'SD-1045',
+      subject: 'Как поставить подпись в документе',
+      status: 'new',
+      requesterId: 'user-portal-2',
+      criticality: 'low',
+      createdAt: daysAgo(0),
+    }),
+    base({
+      id: 'req-1046',
+      number: 'SD-1046',
+      subject: 'Медленно работает почта',
+      status: 'in-progress',
+      assigneeId: 'user-engineer-1',
+      createdAt: daysAgo(2),
+    }),
+    base({
+      id: 'req-1047',
+      number: 'SD-1047',
+      subject: 'Доступ к общей папке отдела',
+      status: 'resolved',
+      typeId: 'type-access',
+      assigneeId: 'user-engineer-3',
+      requesterId: 'user-portal-2',
+      createdAt: daysAgo(6),
+    }),
+    base({
+      id: 'req-1048',
+      number: 'SD-1048',
+      subject: 'Принтер печатает с полосами',
+      status: 'new',
+      typeId: 'type-repair',
+      assetId: 'asset-121322',
+      assigneeId: 'user-engineer-2',
+      createdAt: daysAgo(1),
+    }),
+    base({
+      id: 'req-1049',
+      number: 'SD-1049',
+      subject: 'Вопрос по расписанию обучения',
+      status: 'cancelled',
+      assigneeId: 'user-engineer-3',
+      requesterId: 'user-portal-2',
+      criticality: 'low',
+      createdAt: daysAgo(4),
+    }),
+    base({
+      id: 'req-1050',
+      number: 'SD-1050',
+      subject: 'Не открывается корпоративный портал',
+      status: 'in-progress',
+      assigneeId: 'user-engineer-2',
+      criticality: 'critical',
+      createdAt: daysAgo(0),
     }),
   ];
 }

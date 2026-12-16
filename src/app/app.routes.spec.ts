@@ -53,6 +53,7 @@ describe('application routes', () => {
       ['/dashboard', 'В эксплуатации'],
       ['/assets', 'Epson'],
       ['/requests', 'Заявки'],
+      ['/requests/req-1042', 'Нет доступа к принтеру'],
       ['/reports', 'Отчеты'],
       ['/administration', 'Администрирование'],
     ] as const;

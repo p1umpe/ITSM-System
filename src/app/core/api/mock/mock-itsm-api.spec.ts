@@ -1,4 +1,5 @@
 import { firstValueFrom } from 'rxjs';
+import { pickLeastLoadedEngineer } from '../../models/domain.models';
 import { MemoryStorage, MockItsmApi } from './mock-itsm-api';
 
 describe('MockItsmApi', () => {
@@ -185,6 +186,78 @@ describe('MockItsmApi', () => {
     await expect(
       firstValueFrom(api.assets.update(second.id, { inventoryId: first.inventoryId })),
     ).rejects.toThrow(/уже используется/);
+  });
+
+  it('auto-assigns the least loaded engineer on create', async () => {
+    const api = createApi();
+    const [users, roles, requests] = await Promise.all([
+      firstValueFrom(api.users.list()),
+      firstValueFrom(api.users.listRoles()),
+      firstValueFrom(api.requests.list()),
+    ]);
+    const engineerRoleIds = new Set(
+      roles.filter((role) => role.code === 'engineer').map((role) => role.id),
+    );
+    const engineers = users.filter((user) => engineerRoleIds.has(user.roleId));
+    const expected = pickLeastLoadedEngineer(engineers, requests);
+    expect(expected).toBeTruthy();
+
+    const created = await firstValueFrom(
+      api.requests.create({
+        subject: 'Новая заявка на автоназначение',
+        description: 'Проверяем алгоритм',
+        typeId: 'type-consultation',
+        status: 'new',
+        criticality: 'medium',
+        requesterId: 'user-portal',
+        assigneeId: null,
+        assetId: null,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    expect(created.assigneeId).toBe(expected!.id);
+    expect(created.number).toMatch(/^SD-\d+$/);
+  });
+
+  it('sets SLA due dates from criticality on create', async () => {
+    const api = createApi();
+    const created = await firstValueFrom(
+      api.requests.create({
+        subject: 'Критичный инцидент',
+        description: 'Срочно',
+        typeId: 'type-consultation',
+        status: 'new',
+        criticality: 'critical',
+        requesterId: 'user-portal',
+        assigneeId: 'user-engineer-1',
+        assetId: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+
+    expect(created.responseDueAt).toBe('2026-01-01T01:00:00.000Z');
+    expect(created.resolutionDueAt).toBe('2026-01-01T08:00:00.000Z');
+  });
+
+  it('enforces standard status transitions and terminal closed status', async () => {
+    const api = createApi();
+    const requests = await firstValueFrom(api.requests.list());
+    const closed = requests.find((request) => request.status === 'closed')!;
+    const fresh = requests.find((request) => request.status === 'new')!;
+    const inProgress = requests.find((request) => request.status === 'in-progress')!;
+
+    await expect(
+      firstValueFrom(api.requests.update(closed.id, { status: 'in-progress' })),
+    ).rejects.toThrow(/запрещён/);
+    await expect(
+      firstValueFrom(api.requests.update(fresh.id, { status: 'closed' })),
+    ).rejects.toThrow(/запрещён/);
+
+    const resolved = await firstValueFrom(
+      api.requests.update(inProgress.id, { status: 'resolved' }),
+    );
+    expect(resolved.status).toBe('resolved');
   });
 
   it('surfaces simulated errors to subscribers', async () => {

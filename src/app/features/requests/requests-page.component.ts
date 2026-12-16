@@ -1,12 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import {
+  CRITICALITY_LABELS,
+  Criticality,
+  dueAtFor,
   REQUEST_STATUS_LABELS,
   RequestStatus,
-  ServiceRequest,
+  slaState,
+  SlaState,
 } from '../../core/models/domain.models';
-import { RequestsFacade } from '../../core/store/requests.facade';
 import { AuthService } from '../../core/auth/auth.service';
+import { RequestsFacade } from '../../core/store/requests.facade';
 import { formatDate } from '../../core/utils/format-date';
 import { ViewStateComponent } from '../shared/view-state.component';
 
@@ -18,16 +23,55 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
   cancelled: '',
 };
 
+const SLA_LABELS: Record<SlaState, string> = {
+  ok: 'В срок',
+  warning: 'Истекает скоро',
+  breached: 'Просрочено',
+  done: 'Выполнено',
+};
+
+const PAGE_SIZE = 6;
+
 @Component({
   selector: 'app-requests-page',
-  imports: [MatIconModule, ViewStateComponent],
+  imports: [MatIconModule, RouterLink, ViewStateComponent],
   template: `<section class="ui-card list">
     <header class="ui-card-header">
       <h1>Заявки</h1>
-      <button type="button" class="ui-btn ui-btn-secondary">
-        <mat-icon>filter_list</mat-icon>Фильтры
+      <button type="button" class="ui-btn ui-btn-primary" (click)="openCreate()">
+        Новая заявка
       </button>
     </header>
+    <div class="filters">
+      <label>
+        <span class="visually-hidden">Фильтр по типу</span>
+        <select class="ui-field" (change)="onTypeFilter(selectValue($event))">
+          <option value="all">Все типы</option>
+          @for (type of requestTypes(); track type.id) {
+            <option [value]="type.id">{{ type.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span class="visually-hidden">Фильтр по исполнителю</span>
+        <select class="ui-field" (change)="onAssigneeFilter(selectValue($event))">
+          <option value="all">Все исполнители</option>
+          <option value="unassigned">Не назначены</option>
+          @for (engineer of engineers(); track engineer.id) {
+            <option [value]="engineer.id">{{ engineer.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span class="visually-hidden">Фильтр по статусу</span>
+        <select class="ui-field" (change)="onStatusFilter(selectValue($event))">
+          <option value="all">Все статусы</option>
+          @for (option of statusOptions; track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    </div>
     <app-view-state
       [status]="status()"
       emptyTitle="Заявок нет"
@@ -39,76 +83,156 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
         <table class="ui-table is-clickable">
           <thead>
             <tr>
+              <th>Номер</th>
+              <th>Тема</th>
               <th>Заявитель</th>
-              <th>Производитель</th>
-              <th>id</th>
+              <th>Тип</th>
               <th>Исполнитель</th>
-              <th>Дата поступления</th>
+              <th>Критичность</th>
+              <th>Срок решения</th>
               <th>Состояние</th>
             </tr>
           </thead>
           <tbody>
-            @for (request of requestRows(); track request.id) {
-              <tr tabindex="0" (click)="opened.set(request)" (keydown.enter)="opened.set(request)">
+            @for (request of pagedRows(); track request.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/requests', request.id]">{{ request.number }}</a>
+                </td>
+                <td>
+                  <a [routerLink]="['/requests', request.id]">{{ request.subject }}</a>
+                </td>
                 <td>{{ request.applicant }}</td>
-                <td>{{ request.vendor }}</td>
-                <td>{{ request.id }}</td>
+                <td>{{ request.type }}</td>
                 <td>{{ request.owner }}</td>
-                <td>{{ request.date }}</td>
+                <td>{{ request.criticality }}</td>
+                <td>
+                  {{ request.dueDate }}
+                  <span [class]="request.slaClass">{{ request.slaLabel }}</span>
+                </td>
                 <td [class]="request.statusClass">{{ request.status }}</td>
+              </tr>
+            }
+            @if (pagedRows().length === 0) {
+              <tr>
+                <td colspan="8">По заданным условиям заявки не найдены.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
       <footer>
-        <span>{{ pageLabel() }}</span
-        ><button type="button" class="ui-btn ui-btn-secondary">Далее</button>
+        <span>{{ pageLabel() }}</span>
+        <span class="pager">
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary"
+            [disabled]="page() <= 1"
+            (click)="page.set(page() - 1)"
+          >
+            Назад
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary"
+            [disabled]="page() >= totalPages()"
+            (click)="page.set(page() + 1)"
+          >
+            Далее
+          </button>
+        </span>
       </footer>
     </app-view-state>
-    @if (opened(); as request) {
+    @if (creatingOpen()) {
       <div class="ui-overlay">
-        <section class="ui-modal">
-          <h2>Информация по заявке</h2>
-          <div class="upload"></div>
-          <form>
+        <section class="ui-modal modal-wide">
+          <h2>Новая заявка</h2>
+          <p class="hint">
+            Номер присвоится автоматически. Без исполнителя заявка назначится наименее загруженному
+            инженеру.
+          </p>
+          <form (submit)="submitCreate($event)">
             <div class="form-row">
-              Заявитель
-              <div class="field">{{ request.applicant }}</div>
+              Тема *
+              <input
+                class="ui-field"
+                placeholder="Кратко о проблеме"
+                [value]="formSubject()"
+                (input)="formSubject.set(inputValue($event))"
+              />
             </div>
             <div class="form-row">
-              ID
-              <div class="field"><input class="ui-field" [value]="request.id" disabled /></div>
+              Описание *
+              <textarea
+                class="ui-field"
+                rows="3"
+                [value]="formDescription()"
+                (input)="formDescription.set(inputValue($event))"
+              ></textarea>
             </div>
             <div class="form-row">
-              Тема
-              <div class="field">{{ request.request.subject }}</div>
+              Тип *
+              <select class="ui-field" (change)="formTypeId.set(selectValue($event))">
+                @for (type of requestTypes(); track type.id) {
+                  <option [value]="type.id" [selected]="type.id === formTypeId()">
+                    {{ type.name }}
+                  </option>
+                }
+              </select>
             </div>
             <div class="form-row">
-              Производитель
-              <div class="field">{{ request.vendor }}</div>
+              Критичность *
+              <select class="ui-field" (change)="formCriticality.set(criticalityValue($event))">
+                @for (option of criticalityOptions; track option.value) {
+                  <option [value]="option.value" [selected]="option.value === formCriticality()">
+                    {{ option.label }}
+                  </option>
+                }
+              </select>
             </div>
             <div class="form-row">
-              Модель
-              <div class="field">{{ request.model }}</div>
-            </div>
-            <div class="form-row">
-              Дата поступления
-              <div class="field">{{ request.date }}</div>
+              Заявитель *
+              <select class="ui-field" (change)="formRequesterId.set(selectValue($event))">
+                @for (user of users(); track user.id) {
+                  <option [value]="user.id" [selected]="user.id === formRequesterId()">
+                    {{ user.name }}
+                  </option>
+                }
+              </select>
             </div>
             <div class="form-row">
               Исполнитель
-              <div class="field">{{ request.owner }}<mat-icon>keyboard_arrow_down</mat-icon></div>
+              <select class="ui-field" (change)="formAssigneeId.set(selectValue($event))">
+                <option value="">Автоназначение</option>
+                @for (engineer of engineers(); track engineer.id) {
+                  <option [value]="engineer.id">{{ engineer.name }}</option>
+                }
+              </select>
             </div>
-          </form>
-          <footer class="ui-modal-actions">
-            <button type="button" class="ui-btn" (click)="opened.set(null)">Отмена</button>
-            @if (canEdit()) {
-              <button type="button" class="ui-btn ui-btn-primary" (click)="opened.set(null)">
-                Изменить
-              </button>
+            <div class="form-row">
+              Актив{{ isRepairType() ? ' *' : '' }}
+              <select class="ui-field" (change)="formAssetId.set(selectValue($event))">
+                <option value="">— Не выбран —</option>
+                @for (asset of assets(); track asset.id) {
+                  <option [value]="asset.id">
+                    {{ asset.inventoryId || 'Без ID' }} · {{ asset.vendor }} {{ asset.model }}
+                  </option>
+                }
+              </select>
+            </div>
+            @if (isRepairType()) {
+              <p class="hint">Для ремонтного тикета выбор актива обязателен.</p>
             }
-          </footer>
+            @if (formError()) {
+              <p class="ui-error">{{ formError() }}</p>
+            }
+            <footer class="ui-modal-actions">
+              <button type="button" class="ui-btn" (click)="creatingOpen.set(false)">Отмена</button>
+              <button type="submit" class="ui-btn ui-btn-primary" [disabled]="submitting()">
+                {{ submitting() ? 'Создание…' : 'Создать' }}
+              </button>
+            </footer>
+          </form>
         </section>
       </div>
     }
@@ -117,62 +241,63 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
     .list {
       padding-bottom: 10px;
     }
-    .ui-card-header mat-icon {
-      width: 18px;
-      height: 18px;
-      font-size: 18px;
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 0 18px 14px;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
     .list footer {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
-      gap: 104px;
+      justify-content: space-between;
+      gap: 12px;
       padding: 10px 11px 0;
       color: #59657a;
       font-size: var(--itsm-text-sm);
     }
-    .upload {
-      width: 74px;
-      height: 74px;
-      margin: 13px auto 27px;
-      border: 1px dashed #9ba3b1;
-      border-radius: 10px;
+    .pager {
+      display: flex;
+      gap: 8px;
+    }
+    .modal-wide {
+      width: min(560px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+    }
+    .hint {
+      margin: 0 0 12px;
+      color: var(--itsm-color-text-muted);
+      font-size: var(--itsm-text-sm);
     }
     form {
       display: grid;
-      gap: 20px;
+      gap: 14px;
     }
     .form-row {
       display: grid;
-      grid-template-columns: 150px 1fr;
+      grid-template-columns: 140px 1fr;
       align-items: center;
+      gap: 10px;
       color: #4b566b;
       font-size: var(--itsm-text-md);
     }
-    .field {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      min-height: 40px;
-      padding: 0 13px;
-      border: 1px solid var(--itsm-color-border);
-      border-radius: var(--itsm-radius-md);
-      color: #8e9ab1;
-    }
-    .field .ui-field {
-      height: 36px;
-      padding: 0;
-      border: 0;
-      background: transparent;
-    }
-    .field mat-icon {
-      color: #1d252c;
-      font-size: 20px;
+    textarea.ui-field {
+      height: auto;
+      padding: 10px 11px;
+      resize: vertical;
     }
     @media (max-width: 760px) {
-      .list footer {
-        gap: 12px;
+      .filters {
+        grid-template-columns: 1fr;
       }
     }
     @media (max-width: 420px) {
@@ -184,41 +309,125 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
         grid-template-columns: 1fr;
         gap: 8px;
       }
+      .pager {
+        justify-content: flex-end;
+      }
     }
   `,
 })
 export class RequestsPageComponent {
   protected readonly facade = inject(RequestsFacade);
-  private readonly auth = inject(AuthService);
   protected readonly status = this.facade.status;
-  protected readonly opened = signal<RequestRow | null>(null);
-
+  private readonly auth = inject(AuthService);
   private readonly data = this.facade.data;
 
-  protected readonly requestRows = computed<RequestRow[]>(() => {
+  protected readonly typeFilter = signal('all');
+  protected readonly assigneeFilter = signal('all');
+  protected readonly statusFilter = signal<string>('all');
+  protected readonly page = signal(1);
+  protected readonly statusOptions = Object.entries(REQUEST_STATUS_LABELS).map(
+    ([value, label]) => ({
+      value: value as RequestStatus,
+      label,
+    }),
+  );
+  protected readonly criticalityOptions = Object.entries(CRITICALITY_LABELS).map(
+    ([value, label]) => ({
+      value: value as Criticality,
+      label,
+    }),
+  );
+
+  protected readonly creatingOpen = signal(false);
+  protected readonly submitting = signal(false);
+  protected readonly formError = signal<string | null>(null);
+  protected readonly formSubject = signal('');
+  protected readonly formDescription = signal('');
+  protected readonly formTypeId = signal('');
+  protected readonly formCriticality = signal<Criticality>('medium');
+  protected readonly formRequesterId = signal('');
+  protected readonly formAssigneeId = signal('');
+  protected readonly formAssetId = signal('');
+
+  protected readonly requestTypes = computed(() => this.data()?.requestTypes ?? []);
+  protected readonly users = computed(() => this.data()?.users ?? []);
+  protected readonly assets = computed(() => this.data()?.assets ?? []);
+  protected readonly engineers = computed(() => {
+    const data = this.data();
+    if (!data) {
+      return [];
+    }
+    const engineerRoleIds = new Set(
+      data.roles.filter((role) => role.code === 'engineer').map((role) => role.id),
+    );
+    return data.users.filter((user) => engineerRoleIds.has(user.roleId));
+  });
+
+  private readonly filteredRows = computed(() => {
     const data = this.data();
     const userName = (id: string | null) =>
       data?.users.find((user) => user.id === id)?.name ?? 'Не назначен';
-    return (data?.requests ?? []).map((request) => {
-      const asset = data?.assets.find((item) => item.id === request.assetId);
-      return {
-        request,
-        applicant: userName(request.requesterId),
-        vendor: asset?.vendor ?? '—',
-        model: asset?.model ?? '—',
-        id: request.number,
-        owner: userName(request.assigneeId),
-        date: formatDate(request.createdAt),
-        status: REQUEST_STATUS_LABELS[request.status],
-        statusClass: STATUS_CLASSES[request.status],
-      };
-    });
+    return (data?.requests ?? [])
+      .filter((request) => {
+        if (this.typeFilter() !== 'all' && request.typeId !== this.typeFilter()) {
+          return false;
+        }
+        if (this.assigneeFilter() === 'unassigned' && request.assigneeId !== null) {
+          return false;
+        }
+        if (
+          this.assigneeFilter() !== 'all' &&
+          this.assigneeFilter() !== 'unassigned' &&
+          request.assigneeId !== this.assigneeFilter()
+        ) {
+          return false;
+        }
+        return this.statusFilter() === 'all' || request.status === this.statusFilter();
+      })
+      .map((request) => {
+        const done = request.status === 'resolved' || request.status === 'closed';
+        const dueAt =
+          request.resolutionDueAt ?? dueAtFor(request.createdAt, request.criticality, 'resolution');
+        const state = slaState(dueAt, request.createdAt, done);
+        return {
+          id: request.id,
+          number: request.number,
+          subject: request.subject,
+          applicant: userName(request.requesterId),
+          type: data?.requestTypes.find((type) => type.id === request.typeId)?.name ?? '—',
+          owner: userName(request.assigneeId),
+          criticality: CRITICALITY_LABELS[request.criticality],
+          dueDate: formatDate(dueAt),
+          slaLabel: SLA_LABELS[state],
+          slaClass:
+            state === 'breached'
+              ? 'status-danger'
+              : state === 'warning'
+                ? 'status-warning'
+                : state === 'done'
+                  ? 'status-success'
+                  : '',
+          status: REQUEST_STATUS_LABELS[request.status],
+          statusClass: STATUS_CLASSES[request.status],
+        };
+      });
   });
 
-  protected readonly pageLabel = computed(() => {
-    const total = this.data()?.requests.length ?? 0;
-    return `Страница 1 из ${Math.max(1, Math.ceil(total / 14))}`;
+  protected readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredRows().length / PAGE_SIZE)),
+  );
+  protected readonly effectivePage = computed(() => Math.min(this.page(), this.totalPages()));
+  protected readonly pagedRows = computed(() => {
+    const start = (this.effectivePage() - 1) * PAGE_SIZE;
+    return this.filteredRows().slice(start, start + PAGE_SIZE);
   });
+  protected readonly pageLabel = computed(
+    () => `Страница ${this.effectivePage()} из ${this.totalPages()}`,
+  );
+
+  protected readonly isRepairType = computed(
+    () => this.requestTypes().find((type) => type.id === this.formTypeId())?.code === 'repair',
+  );
 
   constructor() {
     this.facade.load();
@@ -227,16 +436,85 @@ export class RequestsPageComponent {
   protected canEdit(): boolean {
     return this.auth.hasRole('administrator', 'engineer');
   }
-}
 
-interface RequestRow {
-  request: ServiceRequest;
-  applicant: string;
-  vendor: string;
-  model: string;
-  id: string;
-  owner: string;
-  date: string;
-  status: string;
-  statusClass: string;
+  protected inputValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  }
+
+  protected selectValue(event: Event): string {
+    return (event.target as HTMLSelectElement).value;
+  }
+
+  protected criticalityValue(event: Event): Criticality {
+    return this.selectValue(event) as Criticality;
+  }
+
+  protected onTypeFilter(value: string): void {
+    this.typeFilter.set(value);
+    this.page.set(1);
+  }
+
+  protected onAssigneeFilter(value: string): void {
+    this.assigneeFilter.set(value);
+    this.page.set(1);
+  }
+
+  protected onStatusFilter(value: string): void {
+    this.statusFilter.set(value);
+    this.page.set(1);
+  }
+
+  protected openCreate(): void {
+    this.formError.set(null);
+    this.formSubject.set('');
+    this.formDescription.set('');
+    this.formTypeId.set(this.requestTypes()[0]?.id ?? '');
+    this.formCriticality.set('medium');
+    this.formRequesterId.set(this.auth.user()?.id ?? this.users()[0]?.id ?? '');
+    this.formAssigneeId.set('');
+    this.formAssetId.set('');
+    this.creatingOpen.set(true);
+  }
+
+  protected submitCreate(event: Event): void {
+    event.preventDefault();
+    if (this.submitting()) {
+      return;
+    }
+    const subject = this.formSubject().trim();
+    const description = this.formDescription().trim();
+    if (!subject || !description || !this.formTypeId() || !this.formRequesterId()) {
+      this.formError.set('Заполните тему, описание, тип и заявителя.');
+      return;
+    }
+    if (this.isRepairType() && !this.formAssetId()) {
+      this.formError.set('Для ремонтного тикета выберите актив.');
+      return;
+    }
+    this.submitting.set(true);
+    this.formError.set(null);
+    this.facade
+      .create({
+        subject,
+        description,
+        typeId: this.formTypeId(),
+        status: 'new',
+        criticality: this.formCriticality(),
+        requesterId: this.formRequesterId(),
+        assigneeId: this.formAssigneeId() || null,
+        assetId: this.formAssetId() || null,
+        createdAt: new Date().toISOString(),
+        fieldValues: {},
+      })
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.creatingOpen.set(false);
+        },
+        error: (err: unknown) => {
+          this.submitting.set(false);
+          this.formError.set(err instanceof Error ? err.message : 'Не удалось создать заявку');
+        },
+      });
+  }
 }

@@ -97,6 +97,82 @@ export const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   cancelled: 'Отменена',
 };
 
+/** Стандартные переходы статусов; закрытая и отменённая заявки терминальны. */
+export const REQUEST_STATUS_TRANSITIONS: Record<RequestStatus, RequestStatus[]> = {
+  new: ['in-progress', 'cancelled'],
+  'in-progress': ['resolved', 'cancelled'],
+  resolved: ['closed', 'in-progress'],
+  closed: [],
+  cancelled: [],
+};
+
+export type SlaKind = 'response' | 'resolution';
+
+/** Базовый SLA 24/7 (календарные часы) по критичности. */
+export const REQUEST_SLA_HOURS: Record<
+  Criticality,
+  { responseHours: number; resolutionHours: number }
+> = {
+  critical: { responseHours: 1, resolutionHours: 8 },
+  high: { responseHours: 4, resolutionHours: 24 },
+  medium: { responseHours: 8, resolutionHours: 48 },
+  low: { responseHours: 24, resolutionHours: 96 },
+};
+
+export function dueAtFor(createdAt: string, criticality: Criticality, kind: SlaKind): string {
+  const hours =
+    kind === 'response'
+      ? REQUEST_SLA_HOURS[criticality].responseHours
+      : REQUEST_SLA_HOURS[criticality].resolutionHours;
+  return new Date(new Date(createdAt).getTime() + hours * 60 * 60 * 1000).toISOString();
+}
+
+export type SlaState = 'ok' | 'warning' | 'breached' | 'done';
+
+export function slaState(
+  dueAt: string | undefined,
+  createdAt: string,
+  done: boolean,
+  now: Date = new Date(),
+): SlaState {
+  if (done) {
+    return 'done';
+  }
+  if (!dueAt) {
+    return 'ok';
+  }
+  const due = new Date(dueAt).getTime();
+  if (now.getTime() > due) {
+    return 'breached';
+  }
+  const totalWindow = due - new Date(createdAt).getTime();
+  const remaining = due - now.getTime();
+  return totalWindow > 0 && remaining <= totalWindow * 0.25 ? 'warning' : 'ok';
+}
+
+/** Инженер с наименьшим числом открытых заявок (tie-break — порядок списка). */
+export function pickLeastLoadedEngineer(
+  engineers: Pick<User, 'id'>[],
+  requests: Pick<ServiceRequest, 'id' | 'assigneeId' | 'status'>[],
+  excludeRequestId?: string,
+): Pick<User, 'id'> | null {
+  let best: Pick<User, 'id'> | null = null;
+  let bestOpenCount = Number.POSITIVE_INFINITY;
+  for (const engineer of engineers) {
+    const openCount = requests.filter(
+      (request) =>
+        request.id !== excludeRequestId &&
+        request.assigneeId === engineer.id &&
+        (request.status === 'new' || request.status === 'in-progress'),
+    ).length;
+    if (openCount < bestOpenCount) {
+      best = engineer;
+      bestOpenCount = openCount;
+    }
+  }
+  return best;
+}
+
 export type Criticality = 'low' | 'medium' | 'high' | 'critical';
 
 export const CRITICALITY_LABELS: Record<Criticality, string> = {
@@ -165,6 +241,8 @@ export interface ServiceRequest {
   resolutionDueAt?: string;
   comments: Comment[];
   attachmentIds: string[];
+  /** Значения настраиваемых полей формы типа заявки (задача №6). */
+  fieldValues?: Record<string, string | number | boolean>;
 }
 
 export interface DictionaryItem {

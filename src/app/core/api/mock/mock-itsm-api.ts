@@ -6,6 +6,10 @@ import {
   AssetHistoryEntry,
   AssetStatus,
   assetStatusOnCreate,
+  dueAtFor,
+  pickLeastLoadedEngineer,
+  REQUEST_STATUS_LABELS,
+  REQUEST_STATUS_TRANSITIONS,
   Comment,
   DashboardSummary,
   Dictionary,
@@ -237,13 +241,20 @@ export class MockItsmApi implements ItsmApi {
       getById: (id) => this.simulate(() => this.requireRequest(id)),
       create: (input: CreateRequestInput) =>
         this.simulate(() => {
+          const createdAt = input.createdAt || new Date().toISOString();
           const request: ServiceRequest = {
             ...clone(input),
             id: createId('req'),
             number: this.nextRequestNumber(),
+            assigneeId: input.assigneeId ?? this.leastLoadedEngineerId(),
             comments: input.comments ?? [],
             attachmentIds: input.attachmentIds ?? [],
-            createdAt: input.createdAt || new Date().toISOString(),
+            fieldValues: input.fieldValues ?? {},
+            createdAt,
+            responseDueAt:
+              input.responseDueAt ?? dueAtFor(createdAt, input.criticality, 'response'),
+            resolutionDueAt:
+              input.resolutionDueAt ?? dueAtFor(createdAt, input.criticality, 'resolution'),
           };
           this.db.requests = [request, ...this.db.requests];
           this.persist();
@@ -252,11 +263,32 @@ export class MockItsmApi implements ItsmApi {
       update: (id, patch) =>
         this.simulate(() => {
           const request = this.requireRequest(id);
+          if (patch.status && patch.status !== request.status) {
+            if (!REQUEST_STATUS_TRANSITIONS[request.status].includes(patch.status)) {
+              throw new Error(
+                `Переход «${REQUEST_STATUS_LABELS[request.status]}» → «${REQUEST_STATUS_LABELS[patch.status]}» запрещён`,
+              );
+            }
+          }
           const updated: ServiceRequest = {
             ...request,
             ...patch,
             id: request.id,
             number: request.number,
+          };
+          this.db.requests = this.db.requests.map((item) => (item.id === id ? updated : item));
+          this.persist();
+          return updated;
+        }),
+      autoAssign: (id) =>
+        this.simulate(() => {
+          const request = this.requireRequest(id);
+          if (request.status === 'closed' || request.status === 'cancelled') {
+            throw new Error('Нельзя назначить исполнителя закрытой или отменённой заявки');
+          }
+          const updated: ServiceRequest = {
+            ...request,
+            assigneeId: this.leastLoadedEngineerId(id) ?? request.assigneeId,
           };
           this.db.requests = this.db.requests.map((item) => (item.id === id ? updated : item));
           this.persist();
@@ -442,6 +474,14 @@ export class MockItsmApi implements ItsmApi {
       throw new Error(`Пользователь не найден: ${id}`);
     }
     return user;
+  }
+
+  private leastLoadedEngineerId(excludeRequestId?: string): string | null {
+    const engineerRoleIds = new Set(
+      this.db.roles.filter((role) => role.code === 'engineer').map((role) => role.id),
+    );
+    const engineers = this.db.users.filter((user) => engineerRoleIds.has(user.roleId));
+    return pickLeastLoadedEngineer(engineers, this.db.requests, excludeRequestId)?.id ?? null;
   }
 
   private nextRequestNumber(): string {

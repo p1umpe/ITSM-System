@@ -56,6 +56,8 @@ export interface RequestsApi {
     id: string,
     patch: Partial<Omit<ServiceRequest, 'id' | 'number'>>,
   ): Observable<ServiceRequest>;
+  /** Назначить наименее загруженного инженера (mock-алгоритм). */
+  autoAssign(id: string): Observable<ServiceRequest>;
   addComment(requestId: string, input: CreateCommentInput): Observable<Comment>;
 }
 
