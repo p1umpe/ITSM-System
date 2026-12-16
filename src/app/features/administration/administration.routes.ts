@@ -1,17 +1,15 @@
 import { Routes } from '@angular/router';
-import { FeaturePlaceholderComponent } from '../shared/feature-placeholder.component';
+import { DictionariesAdminPageComponent } from './dictionaries-admin-page.component';
+import { RequestTypesAdminPageComponent } from './request-types-admin-page.component';
 
 export const ADMINISTRATION_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', redirectTo: 'request-types' },
   {
-    path: '',
-    component: FeaturePlaceholderComponent,
-    data: {
-      eyebrow: 'Системные настройки',
-      title: 'Администрирование',
-      description: 'Настраивайте правила, доступы и справочные данные.',
-      icon: 'tune',
-      metric: '4',
-      metricLabel: 'Раздела настроек',
-    },
+    path: 'request-types',
+    component: RequestTypesAdminPageComponent,
+  },
+  {
+    path: 'dictionaries',
+    component: DictionariesAdminPageComponent,
   },
 ];

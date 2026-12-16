@@ -15,6 +15,12 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { RequestCardFacade } from '../../core/store/requests.facade';
 import { ViewStateComponent } from '../shared/view-state.component';
+import {
+  DynamicFieldsComponent,
+  FieldValues,
+  firstMissingRequiredField,
+  withFieldDefaults,
+} from '../shared/dynamic-fields.component';
 
 const SLA_LABELS: Record<SlaState, string> = {
   ok: 'В срок',
@@ -25,7 +31,7 @@ const SLA_LABELS: Record<SlaState, string> = {
 
 @Component({
   selector: 'app-request-card-page',
-  imports: [MatIconModule, RouterLink, ViewStateComponent],
+  imports: [MatIconModule, RouterLink, ViewStateComponent, DynamicFieldsComponent],
   template: `<app-view-state
     [status]="status()"
     emptyTitle="Заявка не найдена"
@@ -90,11 +96,7 @@ const SLA_LABELS: Record<SlaState, string> = {
           </div>
           <div class="form-row">
             Тип *
-            <select
-              class="ui-field"
-              [disabled]="!canEdit()"
-              (change)="typeId.set(selectValue($event))"
-            >
+            <select class="ui-field" [disabled]="!canEdit()" (change)="onType(selectValue($event))">
               @for (type of requestTypes(); track type.id) {
                 <option [value]="type.id" [selected]="type.id === typeId()">{{ type.name }}</option>
               }
@@ -143,24 +145,13 @@ const SLA_LABELS: Record<SlaState, string> = {
               }
             </select>
           </div>
-          <div class="form-row">
-            Актив{{ isRepairType() ? ' *' : '' }}
-            <select
-              class="ui-field"
-              [disabled]="!canEdit()"
-              (change)="assetId.set(selectValue($event))"
-            >
-              <option value="">— Не выбран —</option>
-              @for (asset of assets(); track asset.id) {
-                <option [value]="asset.id" [selected]="asset.id === assetId()">
-                  {{ asset.inventoryId || 'Без ID' }} · {{ asset.vendor }} {{ asset.model }}
-                </option>
-              }
-            </select>
-          </div>
-          @if (isRepairType()) {
-            <p class="hint">Для ремонтного тикета выбор актива обязателен.</p>
-          }
+          <app-dynamic-fields
+            [fields]="selectedTypeFields()"
+            [dictionaries]="dictionaries()"
+            [assets]="assets()"
+            [disabled]="!canEdit()"
+            [(values)]="fieldValues"
+          />
 
           <div class="status-box">
             <div>
@@ -454,7 +445,7 @@ export class RequestCardPageComponent {
   protected readonly criticality = signal<Criticality>('medium');
   protected readonly requesterId = signal('');
   protected readonly assigneeId = signal('');
-  protected readonly assetId = signal('');
+  protected readonly fieldValues = signal<FieldValues>({});
   protected readonly criticalityOptions = Object.entries(CRITICALITY_LABELS).map(
     ([value, label]) => ({
       value: value as Criticality,
@@ -481,8 +472,9 @@ export class RequestCardPageComponent {
     );
     return data.users.filter((user) => engineerRoleIds.has(user.roleId));
   });
-  protected readonly isRepairType = computed(
-    () => this.requestTypes().find((type) => type.id === this.typeId())?.code === 'repair',
+  protected readonly dictionaries = computed(() => this.data()?.dictionaries ?? []);
+  protected readonly selectedTypeFields = computed(
+    () => this.requestTypes().find((type) => type.id === this.typeId())?.fields ?? [],
   );
   protected readonly allowedStatuses = computed<RequestStatus[]>(() => {
     const request = this.request();
@@ -559,7 +551,12 @@ export class RequestCardPageComponent {
         this.criticality.set(request.criticality);
         this.requesterId.set(request.requesterId);
         this.assigneeId.set(request.assigneeId ?? '');
-        this.assetId.set(request.assetId ?? '');
+        const typeFields =
+          this.requestTypes().find((type) => type.id === request.typeId)?.fields ?? [];
+        this.fieldValues.set({
+          ...withFieldDefaults(typeFields, { ...(request.fieldValues ?? {}) }),
+          ...(request.assetId ? { asset: request.assetId } : {}),
+        });
         this.statusTarget.set('');
         this.formError.set(null);
         this.message.set(null);
@@ -599,6 +596,16 @@ export class RequestCardPageComponent {
     return (event.target as HTMLInputElement).checked;
   }
 
+  protected onType(value: string): void {
+    this.typeId.set(value);
+    const fields = this.requestTypes().find((type) => type.id === value)?.fields ?? [];
+    const previousAsset = this.fieldValues()['asset'];
+    this.fieldValues.set({
+      ...withFieldDefaults(fields, {}),
+      ...(previousAsset ? { asset: previousAsset } : {}),
+    });
+  }
+
   protected save(event: Event): void {
     event.preventDefault();
     if (this.saving()) {
@@ -610,10 +617,13 @@ export class RequestCardPageComponent {
       this.formError.set('Тема и описание обязательны для заполнения.');
       return;
     }
-    if (this.isRepairType() && !this.assetId()) {
-      this.formError.set('Для ремонтного тикета выберите актив.');
+    const missing = firstMissingRequiredField(this.selectedTypeFields(), this.fieldValues());
+    if (missing) {
+      this.formError.set(`Заполните обязательное поле «${missing.label}».`);
       return;
     }
+    const assetValue = this.fieldValues()['asset'];
+    const hasAssetField = this.selectedTypeFields().some((field) => field.type === 'asset');
     this.saving.set(true);
     this.formError.set(null);
     this.message.set(null);
@@ -625,7 +635,8 @@ export class RequestCardPageComponent {
         criticality: this.criticality(),
         requesterId: this.requesterId(),
         assigneeId: this.assigneeId() || null,
-        assetId: this.assetId() || null,
+        assetId: hasAssetField && typeof assetValue === 'string' && assetValue ? assetValue : null,
+        fieldValues: { ...this.fieldValues() },
       })
       .subscribe({
         next: () => {

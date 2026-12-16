@@ -14,6 +14,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { RequestsFacade } from '../../core/store/requests.facade';
 import { formatDate } from '../../core/utils/format-date';
 import { ViewStateComponent } from '../shared/view-state.component';
+import {
+  defaultFieldValues,
+  DynamicFieldsComponent,
+  FieldValues,
+  firstMissingRequiredField,
+} from '../shared/dynamic-fields.component';
 
 const STATUS_CLASSES: Record<RequestStatus, string> = {
   new: 'status-danger',
@@ -34,7 +40,7 @@ const PAGE_SIZE = 6;
 
 @Component({
   selector: 'app-requests-page',
-  imports: [MatIconModule, RouterLink, ViewStateComponent],
+  imports: [MatIconModule, RouterLink, ViewStateComponent, DynamicFieldsComponent],
   template: `<section class="ui-card list">
     <header class="ui-card-header">
       <h1>Заявки</h1>
@@ -172,7 +178,7 @@ const PAGE_SIZE = 6;
             </div>
             <div class="form-row">
               Тип *
-              <select class="ui-field" (change)="formTypeId.set(selectValue($event))">
+              <select class="ui-field" (change)="onFormType(selectValue($event))">
                 @for (type of requestTypes(); track type.id) {
                   <option [value]="type.id" [selected]="type.id === formTypeId()">
                     {{ type.name }}
@@ -209,20 +215,12 @@ const PAGE_SIZE = 6;
                 }
               </select>
             </div>
-            <div class="form-row">
-              Актив{{ isRepairType() ? ' *' : '' }}
-              <select class="ui-field" (change)="formAssetId.set(selectValue($event))">
-                <option value="">— Не выбран —</option>
-                @for (asset of assets(); track asset.id) {
-                  <option [value]="asset.id">
-                    {{ asset.inventoryId || 'Без ID' }} · {{ asset.vendor }} {{ asset.model }}
-                  </option>
-                }
-              </select>
-            </div>
-            @if (isRepairType()) {
-              <p class="hint">Для ремонтного тикета выбор актива обязателен.</p>
-            }
+            <app-dynamic-fields
+              [fields]="selectedTypeFields()"
+              [dictionaries]="dictionaries()"
+              [assets]="assets()"
+              [(values)]="formFieldValues"
+            />
             @if (formError()) {
               <p class="ui-error">{{ formError() }}</p>
             }
@@ -347,9 +345,13 @@ export class RequestsPageComponent {
   protected readonly formCriticality = signal<Criticality>('medium');
   protected readonly formRequesterId = signal('');
   protected readonly formAssigneeId = signal('');
-  protected readonly formAssetId = signal('');
+  protected readonly formFieldValues = signal<FieldValues>({});
 
   protected readonly requestTypes = computed(() => this.data()?.requestTypes ?? []);
+  protected readonly dictionaries = computed(() => this.data()?.dictionaries ?? []);
+  protected readonly selectedTypeFields = computed(
+    () => this.requestTypes().find((type) => type.id === this.formTypeId())?.fields ?? [],
+  );
   protected readonly users = computed(() => this.data()?.users ?? []);
   protected readonly assets = computed(() => this.data()?.assets ?? []);
   protected readonly engineers = computed(() => {
@@ -425,9 +427,11 @@ export class RequestsPageComponent {
     () => `Страница ${this.effectivePage()} из ${this.totalPages()}`,
   );
 
-  protected readonly isRepairType = computed(
-    () => this.requestTypes().find((type) => type.id === this.formTypeId())?.code === 'repair',
-  );
+  protected onFormType(value: string): void {
+    this.formTypeId.set(value);
+    const fields = this.requestTypes().find((type) => type.id === value)?.fields ?? [];
+    this.formFieldValues.set(defaultFieldValues(fields));
+  }
 
   constructor() {
     this.facade.load();
@@ -472,7 +476,7 @@ export class RequestsPageComponent {
     this.formCriticality.set('medium');
     this.formRequesterId.set(this.auth.user()?.id ?? this.users()[0]?.id ?? '');
     this.formAssigneeId.set('');
-    this.formAssetId.set('');
+    this.formFieldValues.set(defaultFieldValues(this.requestTypes()[0]?.fields ?? []));
     this.creatingOpen.set(true);
   }
 
@@ -487,10 +491,12 @@ export class RequestsPageComponent {
       this.formError.set('Заполните тему, описание, тип и заявителя.');
       return;
     }
-    if (this.isRepairType() && !this.formAssetId()) {
-      this.formError.set('Для ремонтного тикета выберите актив.');
+    const missing = firstMissingRequiredField(this.selectedTypeFields(), this.formFieldValues());
+    if (missing) {
+      this.formError.set(`Заполните обязательное поле «${missing.label}».`);
       return;
     }
+    const assetValue = this.formFieldValues()['asset'];
     this.submitting.set(true);
     this.formError.set(null);
     this.facade
@@ -502,9 +508,9 @@ export class RequestsPageComponent {
         criticality: this.formCriticality(),
         requesterId: this.formRequesterId(),
         assigneeId: this.formAssigneeId() || null,
-        assetId: this.formAssetId() || null,
+        assetId: typeof assetValue === 'string' && assetValue ? assetValue : null,
         createdAt: new Date().toISOString(),
-        fieldValues: {},
+        fieldValues: { ...this.formFieldValues() },
       })
       .subscribe({
         next: () => {

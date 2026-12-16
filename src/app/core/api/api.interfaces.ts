@@ -72,6 +72,7 @@ export interface DictionariesApi {
   getByCode(code: string): Observable<Dictionary>;
   upsert(dictionary: Dictionary): Observable<Dictionary>;
   delete(id: string): Observable<void>;
+  deleteItem(id: string, itemId: string): Observable<void>;
 }
 
 export interface RequestTypesApi {

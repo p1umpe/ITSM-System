@@ -5,6 +5,7 @@ import { AuthService } from '../auth/auth.service';
 import { MemoryStorage, MockItsmApi } from '../api/mock/mock-itsm-api';
 import { AssetCardFacade, AssetsFacade } from './assets.facade';
 import { DashboardFacade } from './dashboard.facade';
+import { DictionariesAdminFacade, RequestTypesAdminFacade } from './admin.facade';
 import { PortalRequestsFacade, RequestCardFacade } from './requests.facade';
 
 async function flush(): Promise<void> {
@@ -101,6 +102,44 @@ describe('facades', () => {
     const comments = facade.data()?.request.comments ?? [];
     expect(comments.some((comment) => comment.internal)).toBe(true);
     expect(comments.some((comment) => !comment.internal)).toBe(true);
+  });
+
+  it('request types admin facade persists required-flag changes', async () => {
+    configure();
+    const facade = TestBed.inject(RequestTypesAdminFacade);
+    facade.load();
+    await flush();
+
+    const consultation = (facade.data() ?? []).find((type) => type.code === 'consultation')!;
+    const updated = await firstValueFrom(
+      facade.upsert({
+        ...consultation,
+        fields: consultation.fields.map((field) =>
+          field.key === 'question' ? { ...field, required: false } : field,
+        ),
+      }),
+    );
+    await flush();
+
+    expect(updated.fields.find((field) => field.key === 'question')?.required).toBe(false);
+    expect(
+      facade
+        .data()
+        ?.find((type) => type.id === consultation.id)
+        ?.fields.find((field) => field.key === 'question')?.required,
+    ).toBe(false);
+  });
+
+  it('dictionaries admin facade forbids deleting used items through the API', async () => {
+    configure();
+    const facade = TestBed.inject(DictionariesAdminFacade);
+    facade.load();
+    await flush();
+
+    const warehouses = (facade.data()?.dictionaries ?? []).find((d) => d.code === 'warehouses')!;
+    await expect(
+      firstValueFrom(facade.deleteItem(warehouses.id, 'warehouse-main')),
+    ).rejects.toThrow(/уже используется/);
   });
 
   it('portal facade exposes only the authenticated portal user requests', async () => {

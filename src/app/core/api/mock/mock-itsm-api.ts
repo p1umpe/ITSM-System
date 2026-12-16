@@ -341,10 +341,37 @@ export class MockItsmApi implements ItsmApi {
         }),
       delete: (id) =>
         this.simulate<void>(() => {
-          if (!this.db.dictionaries.some((item) => item.id === id)) {
+          const dictionary = this.db.dictionaries.find((item) => item.id === id);
+          if (!dictionary) {
             throw new Error(`Справочник не найден: ${id}`);
           }
+          if (dictionary.items.some((item) => this.isDictionaryItemUsed(dictionary, item))) {
+            throw new Error('Справочник содержит используемые значения и не может быть удалён');
+          }
           this.db.dictionaries = this.db.dictionaries.filter((item) => item.id !== id);
+          this.persist();
+          return undefined;
+        }),
+      deleteItem: (id, itemId) =>
+        this.simulate<void>(() => {
+          const dictionary = this.db.dictionaries.find((item) => item.id === id);
+          if (!dictionary) {
+            throw new Error(`Справочник не найден: ${id}`);
+          }
+          const item = dictionary.items.find((entry) => entry.id === itemId);
+          if (!item) {
+            throw new Error(`Значение справочника не найдено: ${itemId}`);
+          }
+          if (this.isDictionaryItemUsed(dictionary, item)) {
+            throw new Error(`Значение «${item.label}» уже используется и не может быть удалено`);
+          }
+          const updated = {
+            ...dictionary,
+            items: dictionary.items.filter((entry) => entry.id !== itemId),
+          };
+          this.db.dictionaries = this.db.dictionaries.map((entry) =>
+            entry.id === id ? updated : entry,
+          );
           this.persist();
           return undefined;
         }),
@@ -474,6 +501,31 @@ export class MockItsmApi implements ItsmApi {
       throw new Error(`Пользователь не найден: ${id}`);
     }
     return user;
+  }
+
+  private isDictionaryItemUsed(dictionary: Dictionary, item: Dictionary['items'][number]): boolean {
+    if (dictionary.code === 'warehouses') {
+      return this.db.assets.some((asset) => asset.warehouseId === item.id);
+    }
+    if (dictionary.code === 'locations') {
+      return this.db.assets.some((asset) => asset.locationId === item.id);
+    }
+    if (dictionary.code === 'departments') {
+      return (
+        this.db.assets.some((asset) => asset.departmentId === item.id) ||
+        this.db.users.some((user) => user.departmentId === item.id)
+      );
+    }
+    return (
+      this.db.assets.some((asset) =>
+        Object.values(asset.attributes).some((value) => String(value) === item.label),
+      ) ||
+      this.db.requests.some((request) =>
+        Object.values(request.fieldValues ?? {}).some(
+          (value) => String(value) === item.label || String(value) === item.id,
+        ),
+      )
+    );
   }
 
   private leastLoadedEngineerId(excludeRequestId?: string): string | null {

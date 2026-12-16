@@ -2,12 +2,19 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CRITICALITY_LABELS, Criticality } from '../../core/models/domain.models';
 import { RequestsFacade, RequestTypesFacade } from '../../core/store/requests.facade';
+import { AssetsFacade } from '../../core/store/assets.facade';
 import { AuthService } from '../../core/auth/auth.service';
 import { ViewStateComponent } from '../shared/view-state.component';
+import {
+  DynamicFieldsComponent,
+  FieldValues,
+  firstMissingRequiredField,
+  withFieldDefaults,
+} from '../shared/dynamic-fields.component';
 
 @Component({
   selector: 'app-portal-new-request-page',
-  imports: [ViewStateComponent],
+  imports: [ViewStateComponent, DynamicFieldsComponent],
   template: `<section class="ui-card form-card">
     <header class="ui-card-header"><h1>Новая заявка</h1></header>
     <app-view-state
@@ -20,7 +27,7 @@ import { ViewStateComponent } from '../shared/view-state.component';
       <form (submit)="submit($event)">
         <label
           >Тип заявки
-          <select class="ui-field" (change)="typeId.set(selectValue($event))">
+          <select class="ui-field" (change)="onType(selectValue($event))">
             @for (type of availableTypes(); track type.id) {
               <option [value]="type.id">{{ type.name }}</option>
             }
@@ -50,6 +57,12 @@ import { ViewStateComponent } from '../shared/view-state.component';
             }
           </select></label
         >
+        <app-dynamic-fields
+          [fields]="selectedTypeFields()"
+          [dictionaries]="dictionaries()"
+          [assets]="assets()"
+          [(values)]="fieldValues"
+        />
         @if (submitError()) {
           <p class="ui-error">{{ submitError() }}</p>
         }
@@ -88,6 +101,7 @@ import { ViewStateComponent } from '../shared/view-state.component';
 export class PortalNewRequestPageComponent {
   protected readonly typesFacade = inject(RequestTypesFacade);
   private readonly requestsFacade = inject(RequestsFacade);
+  private readonly assetsFacade = inject(AssetsFacade);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -104,16 +118,31 @@ export class PortalNewRequestPageComponent {
       label,
     }),
   );
+  protected readonly assets = computed(() => this.assetsFacade.data()?.assets ?? []);
+  protected readonly dictionaries = computed(() => this.assetsFacade.data()?.dictionaries ?? []);
+  protected readonly selectedType = computed(
+    () =>
+      this.availableTypes().find((type) => type.id === this.typeId()) ?? this.availableTypes()[0],
+  );
+  protected readonly selectedTypeFields = computed(() => this.selectedType()?.fields ?? []);
 
   protected readonly subject = signal('');
   protected readonly description = signal('');
   protected readonly criticality = signal<Criticality>('medium');
   protected readonly typeId = signal('');
+  protected readonly fieldValues = signal<FieldValues>({});
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
   constructor() {
     this.typesFacade.load();
+    this.assetsFacade.load();
+  }
+
+  protected onType(value: string): void {
+    this.typeId.set(value);
+    const fields = this.availableTypes().find((type) => type.id === value)?.fields ?? [];
+    this.fieldValues.set(withFieldDefaults(fields, {}));
   }
 
   protected inputValue(event: Event): string {
@@ -136,6 +165,14 @@ export class PortalNewRequestPageComponent {
       this.submitError.set('Заполните тему и описание заявки.');
       return;
     }
+    const fields = this.selectedTypeFields();
+    const values = withFieldDefaults(fields, this.fieldValues());
+    const missing = firstMissingRequiredField(fields, values);
+    if (missing) {
+      this.submitError.set(`Заполните обязательное поле «${missing.label}».`);
+      return;
+    }
+    const assetValue = values['asset'];
     this.submitting.set(true);
     this.submitError.set(null);
     this.requestsFacade
@@ -147,8 +184,9 @@ export class PortalNewRequestPageComponent {
         criticality: this.criticality(),
         requesterId: userId,
         assigneeId: null,
-        assetId: null,
+        assetId: typeof assetValue === 'string' && assetValue ? assetValue : null,
         createdAt: new Date().toISOString(),
+        fieldValues: values,
       })
       .subscribe({
         next: () => {

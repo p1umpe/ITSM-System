@@ -260,6 +260,33 @@ describe('MockItsmApi', () => {
     expect(resolved.status).toBe('resolved');
   });
 
+  it('forbids deleting dictionary values that are in use', async () => {
+    const api = createApi();
+    const dictionaries = await firstValueFrom(api.dictionaries.list());
+    const warehouses = dictionaries.find((dictionary) => dictionary.code === 'warehouses')!;
+    const mainWarehouse = warehouses.items.find((item) => item.id === 'warehouse-main')!;
+
+    await expect(
+      firstValueFrom(api.dictionaries.deleteItem(warehouses.id, mainWarehouse.id)),
+    ).rejects.toThrow(/уже используется/);
+
+    await expect(firstValueFrom(api.dictionaries.delete(warehouses.id))).rejects.toThrow(
+      /используемые значения/,
+    );
+
+    const custom = await firstValueFrom(
+      api.dictionaries.upsert({
+        id: 'dict-custom',
+        code: 'custom-list',
+        name: 'Пользовательский список',
+        items: [{ id: 'custom-1', code: 'one', label: 'Раз', active: true }],
+      }),
+    );
+    await firstValueFrom(api.dictionaries.deleteItem(custom.id, 'custom-1'));
+    const after = await firstValueFrom(api.dictionaries.getByCode('custom-list'));
+    expect(after.items).toHaveLength(0);
+  });
+
   it('surfaces simulated errors to subscribers', async () => {
     const api = new MockItsmApi({
       storage: new MemoryStorage(),

@@ -222,14 +222,24 @@ export const SEED_REQUEST_TYPES: RequestType[] = [
         label: 'Оборудование',
         type: 'asset',
         required: true,
-        dictionaryCode: 'assets',
+        hint: 'Актив, требующий ремонта',
       },
       {
         key: 'faultDescription',
         label: 'Описание неисправности',
         type: 'textarea',
         required: true,
+        placeholder: 'Что случилось с оборудованием',
       },
+      { key: 'desiredDate', label: 'Желаемая дата ремонта', type: 'date', required: false },
+      { key: 'assetAgeYears', label: 'Возраст актива, лет', type: 'number', required: false },
+      {
+        key: 'backupConfirmed',
+        label: 'Резервная копия данных сделана',
+        type: 'checkbox',
+        required: false,
+      },
+      { key: 'photo', label: 'Фото неисправности', type: 'file', required: false },
     ],
   },
   {
@@ -237,14 +247,44 @@ export const SEED_REQUEST_TYPES: RequestType[] = [
     code: 'consultation',
     name: 'Консультация',
     availableInPortal: true,
-    fields: [{ key: 'question', label: 'Вопрос', type: 'textarea', required: true }],
+    fields: [
+      {
+        key: 'topic',
+        label: 'Категория обращения',
+        type: 'dictionary',
+        required: true,
+        dictionaryCode: 'consultation-topics',
+      },
+      {
+        key: 'question',
+        label: 'Вопрос',
+        type: 'textarea',
+        required: true,
+        hint: 'Опишите ситуацию подробнее',
+      },
+    ],
   },
   {
     id: 'type-access',
     code: 'access',
     name: 'Доступ к ресурсу',
     availableInPortal: true,
-    fields: [{ key: 'resource', label: 'Ресурс', type: 'text', required: true }],
+    fields: [
+      {
+        key: 'resource',
+        label: 'Ресурс',
+        type: 'text',
+        required: true,
+        placeholder: 'Сетевой ресурс или папка',
+      },
+      { key: 'accessUntil', label: 'Доступ до', type: 'date', required: false },
+      {
+        key: 'managerConfirmed',
+        label: 'Руководитель подтвердил запрос',
+        type: 'checkbox',
+        required: true,
+      },
+    ],
   },
 ];
 
@@ -274,6 +314,16 @@ export const SEED_DICTIONARIES: Dictionary[] = [
     items: [
       { id: 'os-windows-11', code: 'windows-11', label: 'Windows 11', active: true },
       { id: 'os-linux', code: 'linux', label: 'Linux', active: true },
+    ],
+  },
+  {
+    id: 'dict-consultation-topics',
+    code: 'consultation-topics',
+    name: 'Категории обращений',
+    items: [
+      { id: 'topic-vpn', code: 'vpn', label: 'VPN и сеть', active: true },
+      { id: 'topic-mail', code: 'mail', label: 'Почта', active: true },
+      { id: 'topic-software', code: 'software', label: 'Программы', active: true },
     ],
   },
   {

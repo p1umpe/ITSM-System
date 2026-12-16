@@ -1,7 +1,14 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { forkJoin, map, Observable, tap } from 'rxjs';
 import { CreateCommentInput, CreateRequestInput, ITSM_API } from '../api/api.interfaces';
-import { Asset, RequestType, Role, ServiceRequest, User } from '../models/domain.models';
+import {
+  Asset,
+  Dictionary,
+  RequestType,
+  Role,
+  ServiceRequest,
+  User,
+} from '../models/domain.models';
 import { AuthService } from '../auth/auth.service';
 import { DataStore } from './data-store';
 
@@ -11,6 +18,7 @@ export interface RequestsData {
   roles: Role[];
   assets: Asset[];
   requestTypes: RequestType[];
+  dictionaries: Dictionary[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -27,6 +35,7 @@ export class RequestsFacade extends DataStore<RequestsData> {
           roles: this.api.users.listRoles(),
           assets: this.api.assets.list(),
           requestTypes: this.api.requestTypes.list(),
+          dictionaries: this.api.dictionaries.list(),
         }),
       (value) => value.requests.length === 0,
     );
@@ -70,6 +79,7 @@ export interface RequestCardData {
   roles: Role[];
   assets: Asset[];
   requestTypes: RequestType[];
+  dictionaries: Dictionary[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -97,6 +107,7 @@ export class RequestCardFacade extends DataStore<RequestCardData> {
         roles: this.api.users.listRoles(),
         assets: this.api.assets.list(),
         requestTypes: this.api.requestTypes.list(),
+        dictionaries: this.api.dictionaries.list(),
       }),
     );
     this.reload();

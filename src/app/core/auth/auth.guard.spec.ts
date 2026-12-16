@@ -72,8 +72,8 @@ describe('auth guards and session', () => {
   it('allows administrator to open administration', async () => {
     await firstValueFrom(auth.login(CREDENTIALS.administrator));
     await harness.navigateByUrl('/administration');
-    await waitForText(harness, 'Администрирование');
-    expect(router.url).toBe('/administration');
+    await waitForText(harness, 'Конструктор форм типов заявок');
+    expect(router.url).toBe('/administration/request-types');
   });
 
   it('redirects authenticated users from /login to their role home', async () => {
