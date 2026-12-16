@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
 
 @Component({
   selector: 'app-portal-shell',
@@ -17,7 +18,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           ><mat-icon>add_circle_outline</mat-icon><span>Новая заявка</span></a
         >
       </nav>
-      <a class="logout" routerLink="/login"><mat-icon>logout</mat-icon><span>Выход</span></a>
+      <a class="logout" href="/login" (click)="logout($event)"
+        ><mat-icon>logout</mat-icon><span>Выход</span></a
+      >
     </header>
     <main><router-outlet /></main>
   </div>`,
@@ -99,4 +102,13 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     }
   `,
 })
-export class PortalShellComponent {}
+export class PortalShellComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  protected logout(event: Event): void {
+    event.preventDefault();
+    this.auth.logout();
+    void this.router.navigateByUrl('/login');
+  }
+}

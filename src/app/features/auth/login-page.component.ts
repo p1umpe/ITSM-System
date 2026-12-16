@@ -1,4 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-login-page',
@@ -6,7 +8,13 @@ import { Component, signal } from '@angular/core';
     <div class="brand"><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /></div>
     <section class="login-card">
       <h1>Войдите в систему</h1>
-      <label>Логин<input class="ui-field" placeholder="Введите e-mail" /></label
+      <label
+        >Логин<input
+          class="ui-field"
+          placeholder="Введите e-mail"
+          autocomplete="username"
+          [value]="email()"
+          (input)="email.set(inputValue($event)); invalid.set(false)" /></label
       ><label class="password-label"
         >Пароль<a href="#recovery">Восстановить</a>
         <div class="ui-password" [class.is-invalid]="invalid()">
@@ -14,7 +22,9 @@ import { Component, signal } from '@angular/core';
             class="ui-field"
             [type]="visible() ? 'text' : 'password'"
             placeholder="Введите пароль"
-            (input)="invalid.set(false)"
+            autocomplete="current-password"
+            [value]="password()"
+            (input)="password.set(inputValue($event)); invalid.set(false)"
           /><button
             type="button"
             class="ui-icon-button"
@@ -28,8 +38,13 @@ import { Component, signal } from '@angular/core';
       @if (invalid()) {
         <p class="ui-error">Неверный пароль или имя пользователя</p>
       }
-      <button type="button" class="ui-btn ui-btn-primary ui-btn-block submit" (click)="submit()">
-        Вход
+      <button
+        type="submit"
+        class="ui-btn ui-btn-primary ui-btn-block submit"
+        [disabled]="submitting()"
+        (click)="submit($event)"
+      >
+        {{ submitting() ? 'Вход…' : 'Вход' }}
       </button>
     </section>
   </main>`,
@@ -125,9 +140,37 @@ import { Component, signal } from '@angular/core';
   `,
 })
 export class LoginPageComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   protected readonly visible = signal(false);
   protected readonly invalid = signal(false);
-  protected submit(): void {
-    this.invalid.set(true);
+  protected readonly submitting = signal(false);
+  protected readonly email = signal('');
+  protected readonly password = signal('');
+
+  protected inputValue(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    if (this.submitting()) {
+      return;
+    }
+    this.submitting.set(true);
+    this.invalid.set(false);
+    this.auth.login({ email: this.email(), password: this.password() }).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        void this.router.navigateByUrl(this.auth.resolveReturnUrl(returnUrl));
+      },
+      error: () => {
+        this.submitting.set(false);
+        this.invalid.set(true);
+      },
+    });
   }
 }

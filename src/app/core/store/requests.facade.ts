@@ -2,6 +2,7 @@ import { DestroyRef, inject, Injectable } from '@angular/core';
 import { forkJoin, map, Observable } from 'rxjs';
 import { CreateRequestInput, ITSM_API } from '../api/api.interfaces';
 import { Asset, RequestType, Role, ServiceRequest, User } from '../models/domain.models';
+import { AuthService } from '../auth/auth.service';
 import { DataStore } from './data-store';
 
 export interface RequestsData {
@@ -9,14 +10,6 @@ export interface RequestsData {
   users: User[];
   roles: Role[];
   assets: Asset[];
-}
-
-function portalUserId(users: User[], roles: Role[]): string | null {
-  const portalRole = roles.find((role) => role.code === 'portal-user');
-  if (!portalRole) {
-    return null;
-  }
-  return users.find((user) => user.roleId === portalRole.id)?.id ?? null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -46,21 +39,19 @@ export class RequestsFacade extends DataStore<RequestsData> {
 @Injectable({ providedIn: 'root' })
 export class PortalRequestsFacade extends DataStore<ServiceRequest[]> {
   private readonly api = inject(ITSM_API);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     super(
       () =>
-        forkJoin({
-          requests: this.api.requests.list(),
-          users: this.api.users.list(),
-          roles: this.api.users.listRoles(),
-        }).pipe(
-          map(({ requests, users, roles }) => {
-            const ownUserId = portalUserId(users, roles);
-            return ownUserId ? requests.filter((request) => request.requesterId === ownUserId) : [];
-          }),
-        ),
+        this.api.requests
+          .list()
+          .pipe(
+            map((requests) =>
+              requests.filter((request) => request.requesterId === this.auth.user()?.id),
+            ),
+          ),
       (value) => value.length === 0,
     );
     this.destroyRef.onDestroy(() => this.destroy());

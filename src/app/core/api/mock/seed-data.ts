@@ -17,8 +17,6 @@ export interface MockDatabase {
   requestTypes: RequestType[];
   requests: ServiceRequest[];
   dictionaries: Dictionary[];
-  currentUserId: string;
-  portalUserId: string;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -375,7 +373,5 @@ export function createSeedDatabase(): MockDatabase {
     })),
     requests: seedRequests(),
     dictionaries: SEED_DICTIONARIES.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
-    currentUserId: 'user-admin',
-    portalUserId: 'user-portal',
   };
 }

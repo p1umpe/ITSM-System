@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { firstValueFrom } from 'rxjs';
 import { ITSM_API } from './core/api/api.interfaces';
+import { AuthService } from './core/auth/auth.service';
 import { MemoryStorage, MockItsmApi } from './core/api/mock/mock-itsm-api';
 import { routes } from './app.routes';
 
@@ -34,6 +36,7 @@ describe('application routes', () => {
   });
 
   it('renders mock data on every screen through facades', async () => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
@@ -44,17 +47,29 @@ describe('application routes', () => {
       ],
     });
     const harness = await RouterTestingHarness.create();
-    const screens = [
+    const auth = TestBed.inject(AuthService);
+    await firstValueFrom(auth.login({ email: 'admin@itsm.local', password: 'admin123' }));
+    const workspaceScreens = [
       ['/dashboard', 'В эксплуатации'],
       ['/assets', 'Epson'],
       ['/requests', 'Заявки'],
       ['/reports', 'Отчеты'],
       ['/administration', 'Администрирование'],
+    ] as const;
+
+    for (const [url, text] of workspaceScreens) {
+      await harness.navigateByUrl(url);
+      await waitForText(harness, text);
+    }
+
+    auth.logout();
+    await firstValueFrom(auth.login({ email: 'ivanov@itsm.local', password: 'portal123' }));
+    const portalScreens = [
       ['/portal/requests', 'Мои заявки'],
       ['/portal/new', 'Новая заявка'],
     ] as const;
 
-    for (const [url, text] of screens) {
+    for (const [url, text] of portalScreens) {
       await harness.navigateByUrl(url);
       await waitForText(harness, text);
     }

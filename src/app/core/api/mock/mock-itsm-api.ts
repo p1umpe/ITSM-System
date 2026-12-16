@@ -11,6 +11,7 @@ import {
   User,
 } from '../../models/domain.models';
 import {
+  AuthApi,
   AssetsApi,
   CreateAssetInput,
   CreateCommentInput,
@@ -74,6 +75,14 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1_000_000).toString(36)}`;
 }
 
+/** Демо-учётные записи mock API (в реальном API сюда придут серверные проверки). */
+const DEMO_CREDENTIALS: Record<string, { password: string; userId: string }> = {
+  'admin@itsm.local': { password: 'admin123', userId: 'user-admin' },
+  'borch@itsm.local': { password: 'engineer123', userId: 'user-engineer-1' },
+  'lebedev@itsm.local': { password: 'manager123', userId: 'user-manager' },
+  'ivanov@itsm.local': { password: 'portal123', userId: 'user-portal' },
+};
+
 const ASSET_STATUSES: AssetStatus[] = ['purchased', 'in-stock', 'in-use', 'in-repair', 'retired'];
 const REQUEST_STATUSES: RequestStatus[] = ['new', 'in-progress', 'resolved', 'closed', 'cancelled'];
 
@@ -84,6 +93,7 @@ const REQUEST_STATUSES: RequestStatus[] = ['new', 'in-progress', 'resolved', 'cl
  * Каждый раздел API — отдельный объект поверх общей базы данных.
  */
 export class MockItsmApi implements ItsmApi {
+  readonly auth: AuthApi;
   readonly assets: AssetsApi;
   readonly requests: RequestsApi;
   readonly users: UsersApi;
@@ -99,6 +109,23 @@ export class MockItsmApi implements ItsmApi {
     this.config = { ...DEFAULT_MOCK_API_CONFIG, ...config };
     this.storage = this.config.storage ?? defaultStorage();
     this.db = this.loadDatabase();
+
+    this.auth = {
+      login: (credentials) =>
+        this.simulate(() => {
+          const demo = DEMO_CREDENTIALS[credentials.email.trim().toLowerCase()];
+          if (!demo || demo.password !== credentials.password) {
+            throw new Error('Неверный логин или пароль');
+          }
+          const user = this.requireUser(demo.userId);
+          const role = this.db.roles.find((item) => item.id === user.roleId);
+          if (!role) {
+            throw new Error('Роль пользователя не найдена');
+          }
+          return { user, role };
+        }),
+      logout: () => this.simulate<void>(() => undefined),
+    };
 
     this.assets = {
       list: () => this.simulate(() => this.db.assets),
@@ -185,7 +212,6 @@ export class MockItsmApi implements ItsmApi {
     this.users = {
       list: () => this.simulate(() => this.db.users),
       getById: (id) => this.simulate(() => this.requireUser(id)),
-      getCurrentUser: () => this.simulate(() => this.requireUser(this.db.currentUserId)),
       listRoles: () => this.simulate(() => this.db.roles),
     };
 

@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { CRITICALITY_LABELS, Criticality } from '../../core/models/domain.models';
 import { RequestsFacade, RequestTypesFacade } from '../../core/store/requests.facade';
-import { PortalUserFacade } from '../../core/store/users.facade';
+import { AuthService } from '../../core/auth/auth.service';
 import { ViewStateComponent } from '../shared/view-state.component';
 
 @Component({
@@ -88,12 +88,12 @@ import { ViewStateComponent } from '../shared/view-state.component';
 export class PortalNewRequestPageComponent {
   protected readonly typesFacade = inject(RequestTypesFacade);
   private readonly requestsFacade = inject(RequestsFacade);
-  private readonly portalUserFacade = inject(PortalUserFacade);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   protected readonly status = this.typesFacade.status;
   private readonly types = this.typesFacade.data;
-  protected readonly portalUser = this.portalUserFacade.data;
+  protected readonly portalUser = this.auth.user;
 
   protected readonly availableTypes = computed(() =>
     (this.types() ?? []).filter((type) => type.availableInPortal),
@@ -114,7 +114,6 @@ export class PortalNewRequestPageComponent {
 
   constructor() {
     this.typesFacade.load();
-    this.portalUserFacade.load();
   }
 
   protected inputValue(event: Event): string {

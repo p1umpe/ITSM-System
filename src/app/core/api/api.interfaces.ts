@@ -22,6 +22,21 @@ export type CreateRequestInput = Omit<
 };
 export type CreateCommentInput = Pick<Comment, 'authorId' | 'body' | 'internal'>;
 
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface AuthenticatedUser {
+  user: User;
+  role: Role;
+}
+
+export interface AuthApi {
+  login(credentials: LoginCredentials): Observable<AuthenticatedUser>;
+  logout(): Observable<void>;
+}
+
 export interface AssetsApi {
   list(): Observable<Asset[]>;
   listClasses(): Observable<AssetClass[]>;
@@ -45,8 +60,6 @@ export interface RequestsApi {
 export interface UsersApi {
   list(): Observable<User[]>;
   getById(id: string): Observable<User>;
-  /** Демо-пользователь рабочей сессии; в задаче №3 заменяется авторизацией. */
-  getCurrentUser(): Observable<User>;
   listRoles(): Observable<Role[]>;
 }
 
@@ -73,6 +86,7 @@ export interface DashboardApi {
  * сменой провайдера ITSM_API в app.config.ts.
  */
 export interface ItsmApi {
+  auth: AuthApi;
   assets: AssetsApi;
   requests: RequestsApi;
   users: UsersApi;

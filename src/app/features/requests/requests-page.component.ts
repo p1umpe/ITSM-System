@@ -6,6 +6,7 @@ import {
   ServiceRequest,
 } from '../../core/models/domain.models';
 import { RequestsFacade } from '../../core/store/requests.facade';
+import { AuthService } from '../../core/auth/auth.service';
 import { formatDate } from '../../core/utils/format-date';
 import { ViewStateComponent } from '../shared/view-state.component';
 
@@ -101,10 +102,12 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
             </div>
           </form>
           <footer class="ui-modal-actions">
-            <button type="button" class="ui-btn" (click)="opened.set(null)">Отмена</button
-            ><button type="button" class="ui-btn ui-btn-primary" (click)="opened.set(null)">
-              Изменить
-            </button>
+            <button type="button" class="ui-btn" (click)="opened.set(null)">Отмена</button>
+            @if (canEdit()) {
+              <button type="button" class="ui-btn ui-btn-primary" (click)="opened.set(null)">
+                Изменить
+              </button>
+            }
           </footer>
         </section>
       </div>
@@ -186,6 +189,7 @@ const STATUS_CLASSES: Record<RequestStatus, string> = {
 })
 export class RequestsPageComponent {
   protected readonly facade = inject(RequestsFacade);
+  private readonly auth = inject(AuthService);
   protected readonly status = this.facade.status;
   protected readonly opened = signal<RequestRow | null>(null);
 
@@ -218,6 +222,10 @@ export class RequestsPageComponent {
 
   constructor() {
     this.facade.load();
+  }
+
+  protected canEdit(): boolean {
+    return this.auth.hasRole('administrator', 'engineer');
   }
 }
 

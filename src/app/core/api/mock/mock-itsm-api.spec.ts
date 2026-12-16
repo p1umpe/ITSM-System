@@ -93,6 +93,20 @@ describe('MockItsmApi', () => {
     expect(remaining.some((asset) => asset.id === purchased!.id)).toBe(false);
   });
 
+  it('authenticates demo credentials and returns the user role', async () => {
+    const api = createApi();
+
+    const authenticated = await firstValueFrom(
+      api.auth.login({ email: 'borch@itsm.local', password: 'engineer123' }),
+    );
+    expect(authenticated.user.id).toBe('user-engineer-1');
+    expect(authenticated.role.code).toBe('engineer');
+
+    await expect(
+      firstValueFrom(api.auth.login({ email: 'borch@itsm.local', password: 'nope' })),
+    ).rejects.toThrow(/Неверный/);
+  });
+
   it('surfaces simulated errors to subscribers', async () => {
     const api = new MockItsmApi({
       storage: new MemoryStorage(),

@@ -1,7 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { CurrentUserFacade } from '../core/store/users.facade';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from '../core/auth/auth.service';
+import { RoleCode } from '../core/models/domain.models';
 
 @Component({
   selector: 'app-shell',
@@ -12,19 +13,35 @@ import { CurrentUserFacade } from '../core/store/users.facade';
         ><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /><span>ITSM</span></a
       >
       <nav>
-        <a routerLink="/dashboard" routerLinkActive="active"
-          ><mat-icon>home_outlined</mat-icon><span>Меню</span></a
-        ><a routerLink="/assets" routerLinkActive="active"
-          ><mat-icon>precision_manufacturing</mat-icon><span>Оборудование</span></a
-        ><a routerLink="/requests" routerLinkActive="active"
-          ><mat-icon>account_circle</mat-icon><span>Заявки</span></a
-        ><a routerLink="/reports" routerLinkActive="active"
-          ><mat-icon>fact_check</mat-icon><span>Отчеты</span></a
-        ><a routerLink="/administration" routerLinkActive="active"
-          ><mat-icon>tune</mat-icon><span>Администрирование</span></a
-        >
+        @if (can('administrator', 'engineer', 'manager')) {
+          <a routerLink="/dashboard" routerLinkActive="active"
+            ><mat-icon>home_outlined</mat-icon><span>Меню</span></a
+          >
+        }
+        @if (can('administrator', 'engineer')) {
+          <a routerLink="/assets" routerLinkActive="active"
+            ><mat-icon>precision_manufacturing</mat-icon><span>Оборудование</span></a
+          >
+        }
+        @if (can('administrator', 'engineer', 'manager')) {
+          <a routerLink="/requests" routerLinkActive="active"
+            ><mat-icon>account_circle</mat-icon><span>Заявки</span></a
+          >
+        }
+        @if (can('administrator', 'manager')) {
+          <a routerLink="/reports" routerLinkActive="active"
+            ><mat-icon>fact_check</mat-icon><span>Отчеты</span></a
+          >
+        }
+        @if (can('administrator')) {
+          <a routerLink="/administration" routerLinkActive="active"
+            ><mat-icon>tune</mat-icon><span>Администрирование</span></a
+          >
+        }
       </nav>
-      <a class="logout" routerLink="/login"><mat-icon>logout</mat-icon><span>Выход</span></a>
+      <a class="logout" href="/login" (click)="logout($event)"
+        ><mat-icon>logout</mat-icon><span>Выход</span></a
+      >
     </aside>
     <section class="workarea">
       <header class="topbar">
@@ -187,13 +204,20 @@ import { CurrentUserFacade } from '../core/store/users.facade';
   `,
 })
 export class AppShellComponent {
-  private readonly currentUserFacade = inject(CurrentUserFacade);
-  private readonly currentUser = this.currentUserFacade.data;
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly currentUser = this.auth.user;
 
   protected readonly currentUserName = computed(() => this.currentUser()?.name ?? 'Пользователь');
   protected readonly currentUserInitial = computed(() => this.currentUserName().charAt(0) || 'П');
 
-  constructor() {
-    this.currentUserFacade.load();
+  protected can(...roles: RoleCode[]): boolean {
+    return this.auth.hasRole(...roles);
+  }
+
+  protected logout(event: Event): void {
+    event.preventDefault();
+    this.auth.logout();
+    void this.router.navigateByUrl('/login');
   }
 }

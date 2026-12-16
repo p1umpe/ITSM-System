@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 import { ITSM_API } from '../api/api.interfaces';
+import { AuthService } from '../auth/auth.service';
 import { MemoryStorage, MockItsmApi } from '../api/mock/mock-itsm-api';
 import { AssetsFacade } from './assets.facade';
 import { DashboardFacade } from './dashboard.facade';
@@ -10,6 +12,7 @@ async function flush(): Promise<void> {
 }
 
 function configure(simulateError = false): void {
+  localStorage.clear();
   TestBed.configureTestingModule({
     providers: [
       {
@@ -50,8 +53,11 @@ describe('facades', () => {
     expect(facade.status()).toBe('error');
   });
 
-  it('portal facade exposes only the portal demo user requests', async () => {
+  it('portal facade exposes only the authenticated portal user requests', async () => {
     configure();
+    await firstValueFrom(
+      TestBed.inject(AuthService).login({ email: 'ivanov@itsm.local', password: 'portal123' }),
+    );
     const facade = TestBed.inject(PortalRequestsFacade);
 
     facade.load();
