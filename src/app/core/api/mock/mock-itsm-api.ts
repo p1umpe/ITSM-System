@@ -4,6 +4,7 @@ import {
   ASSET_STATUS_TRANSITIONS,
   Asset,
   AssetHistoryEntry,
+  Attachment,
   AssetStatus,
   assetStatusOnCreate,
   dueAtFor,
@@ -18,7 +19,9 @@ import {
   RequestType,
   User,
 } from '../../models/domain.models';
+import { validateAttachmentFile } from '../../utils/attachments';
 import {
+  AttachmentsApi,
   AuthApi,
   AssetsApi,
   CreateAssetInput,
@@ -108,6 +111,7 @@ export class MockItsmApi implements ItsmApi {
   readonly dictionaries: DictionariesApi;
   readonly requestTypes: RequestTypesApi;
   readonly dashboard: DashboardApi;
+  readonly attachments: AttachmentsApi;
 
   private readonly config: MockApiConfig;
   private readonly storage: StorageLike;
@@ -427,6 +431,41 @@ export class MockItsmApi implements ItsmApi {
           };
         }),
     };
+
+    this.attachments = {
+      list: () => this.simulate(() => this.db.attachments),
+      upload: (input) =>
+        this.simulate(() => {
+          const validationError = validateAttachmentFile({
+            name: input.fileName,
+            type: input.mimeType,
+            size: input.size,
+          });
+          if (validationError) {
+            throw new Error(validationError);
+          }
+          const attachment: Attachment = {
+            ...clone(input),
+            id: createId('att'),
+            createdAt: new Date().toISOString(),
+          };
+          if (input.entityType === 'request') {
+            const request = this.requireRequest(input.entityId);
+            const updated: ServiceRequest = {
+              ...request,
+              attachmentIds: [...request.attachmentIds, attachment.id],
+            };
+            this.db.requests = this.db.requests.map((item) =>
+              item.id === input.entityId ? updated : item,
+            );
+          } else {
+            this.requireAsset(input.entityId);
+          }
+          this.db.attachments = [attachment, ...this.db.attachments];
+          this.persist();
+          return attachment;
+        }),
+    };
   }
 
   /** Сброс демо-состояния к исходным данным (для ручного тестирования). */
@@ -442,7 +481,7 @@ export class MockItsmApi implements ItsmApi {
         const parsed = JSON.parse(raw) as MockDatabase;
         if (
           parsed &&
-          parsed.version === 2 &&
+          parsed.version === 3 &&
           Array.isArray(parsed.assets) &&
           Array.isArray(parsed.requests)
         ) {

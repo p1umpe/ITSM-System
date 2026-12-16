@@ -287,6 +287,50 @@ describe('MockItsmApi', () => {
     expect(after.items).toHaveLength(0);
   });
 
+  it('uploads attachments with format and size restrictions and links them to the request', async () => {
+    const api = createApi();
+    const [request] = await firstValueFrom(api.requests.list());
+
+    const attachment = await firstValueFrom(
+      api.attachments.upload({
+        entityType: 'request',
+        entityId: request.id,
+        fileName: 'evidence.pdf',
+        mimeType: 'application/pdf',
+        size: 4096,
+        uploadedById: 'user-portal',
+      }),
+    );
+    const updated = await firstValueFrom(api.requests.getById(request.id));
+    expect(updated.attachmentIds).toContain(attachment.id);
+
+    await expect(
+      firstValueFrom(
+        api.attachments.upload({
+          entityType: 'request',
+          entityId: request.id,
+          fileName: 'huge.zip',
+          mimeType: 'application/zip',
+          size: 6 * 1024 * 1024,
+          uploadedById: 'user-portal',
+        }),
+      ),
+    ).rejects.toThrow(/больше лимита/);
+
+    await expect(
+      firstValueFrom(
+        api.attachments.upload({
+          entityType: 'request',
+          entityId: request.id,
+          fileName: 'malware.exe',
+          mimeType: 'application/octet-stream',
+          size: 128,
+          uploadedById: 'user-portal',
+        }),
+      ),
+    ).rejects.toThrow(/формат не разрешён/);
+  });
+
   it('surfaces simulated errors to subscribers', async () => {
     const api = new MockItsmApi({
       storage: new MemoryStorage(),

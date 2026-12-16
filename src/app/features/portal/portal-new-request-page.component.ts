@@ -11,10 +11,12 @@ import {
   firstMissingRequiredField,
   withFieldDefaults,
 } from '../shared/dynamic-fields.component';
+import { PendingAttachment } from '../../core/utils/attachments';
+import { AttachmentPickerComponent } from './attachment-picker.component';
 
 @Component({
   selector: 'app-portal-new-request-page',
-  imports: [ViewStateComponent, DynamicFieldsComponent],
+  imports: [ViewStateComponent, DynamicFieldsComponent, AttachmentPickerComponent],
   template: `<section class="ui-card form-card">
     <header class="ui-card-header"><h1>Новая заявка</h1></header>
     <app-view-state
@@ -63,6 +65,7 @@ import {
           [assets]="assets()"
           [(values)]="fieldValues"
         />
+        <app-attachment-picker [disabled]="submitting()" (filesChange)="pendingFiles.set($event)" />
         @if (submitError()) {
           <p class="ui-error">{{ submitError() }}</p>
         }
@@ -131,6 +134,7 @@ export class PortalNewRequestPageComponent {
   protected readonly criticality = signal<Criticality>('medium');
   protected readonly typeId = signal('');
   protected readonly fieldValues = signal<FieldValues>({});
+  protected readonly pendingFiles = signal<PendingAttachment[]>([]);
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<string | null>(null);
 
@@ -189,9 +193,27 @@ export class PortalNewRequestPageComponent {
         fieldValues: values,
       })
       .subscribe({
-        next: () => {
-          this.submitting.set(false);
-          void this.router.navigateByUrl('/portal/requests');
+        next: (created) => {
+          const files = this.pendingFiles();
+          if (files.length === 0) {
+            this.submitting.set(false);
+            void this.router.navigateByUrl('/portal/requests');
+            return;
+          }
+          this.requestsFacade.uploadAttachments(created.id, files, userId).subscribe({
+            next: () => {
+              this.submitting.set(false);
+              void this.router.navigateByUrl('/portal/requests');
+            },
+            error: (uploadErr: unknown) => {
+              this.submitting.set(false);
+              this.submitError.set(
+                `Заявка ${created.number} создана, но файлы не прикрепились: ${
+                  uploadErr instanceof Error ? uploadErr.message : 'неизвестная ошибка'
+                }`,
+              );
+            },
+          });
         },
         error: (err: unknown) => {
           this.submitting.set(false);

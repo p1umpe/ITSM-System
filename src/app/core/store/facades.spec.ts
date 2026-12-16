@@ -6,7 +6,11 @@ import { MemoryStorage, MockItsmApi } from '../api/mock/mock-itsm-api';
 import { AssetCardFacade, AssetsFacade } from './assets.facade';
 import { DashboardFacade } from './dashboard.facade';
 import { DictionariesAdminFacade, RequestTypesAdminFacade } from './admin.facade';
-import { PortalRequestsFacade, RequestCardFacade } from './requests.facade';
+import {
+  PortalRequestCardFacade,
+  PortalRequestsFacade,
+  RequestCardFacade,
+} from './requests.facade';
 
 async function flush(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 20));
@@ -140,6 +144,25 @@ describe('facades', () => {
     await expect(
       firstValueFrom(facade.deleteItem(warehouses.id, 'warehouse-main')),
     ).rejects.toThrow(/уже используется/);
+  });
+
+  it('portal card facade loads own request without internal comments and hides foreign ones', async () => {
+    configure();
+    await firstValueFrom(
+      TestBed.inject(AuthService).login({ email: 'ivanov@itsm.local', password: 'portal123' }),
+    );
+    const facade = TestBed.inject(PortalRequestCardFacade);
+
+    facade.loadRequest('req-1042');
+    await flush();
+    expect(facade.status()).toBe('ready');
+    expect(facade.data()?.attachments.length).toBe(1);
+    expect(facade.data()?.request.comments.every((comment) => !comment.internal)).toBe(true);
+
+    facade.loadRequest('req-1040');
+    await flush();
+    expect(facade.status()).toBe('empty');
+    expect(facade.data()).toBeNull();
   });
 
   it('portal facade exposes only the authenticated portal user requests', async () => {

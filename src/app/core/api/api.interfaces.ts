@@ -4,6 +4,7 @@ import {
   Asset,
   AssetClass,
   AssetHistoryEntry,
+  Attachment,
   Comment,
   DashboardSummary,
   Dictionary,
@@ -85,6 +86,13 @@ export interface DashboardApi {
   getSummary(): Observable<DashboardSummary>;
 }
 
+export type UploadAttachmentInput = Omit<Attachment, 'id' | 'createdAt'>;
+
+export interface AttachmentsApi {
+  list(): Observable<Attachment[]>;
+  upload(input: UploadAttachmentInput): Observable<Attachment>;
+}
+
 /**
  * Контракт слоя данных. Компоненты и фасады зависят только от этого
  * интерфейса: замена mock-реализации на HTTP-клиент выполняется
@@ -98,6 +106,7 @@ export interface ItsmApi {
   dictionaries: DictionariesApi;
   requestTypes: RequestTypesApi;
   dashboard: DashboardApi;
+  attachments: AttachmentsApi;
 }
 
 export const ITSM_API = new InjectionToken<ItsmApi>('ITSM_API');

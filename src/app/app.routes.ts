@@ -36,6 +36,15 @@ export const routes: Routes = [
             (m) => m.PortalNewRequestPageComponent,
           ),
       },
+      {
+        path: 'requests/:id',
+        canActivate: [authGuard],
+        data: { roles: [...PORTAL_ROLES] },
+        loadComponent: () =>
+          import('./features/portal/portal-request-card-page.component').then(
+            (m) => m.PortalRequestCardPageComponent,
+          ),
+      },
     ],
   },
   {

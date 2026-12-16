@@ -3,6 +3,7 @@ import {
   dueAtFor,
   AssetClass,
   AssetHistoryEntry,
+  Attachment,
   Dictionary,
   Role,
   ServiceRequest,
@@ -12,7 +13,7 @@ import {
 import { Asset } from '../../models/domain.models';
 
 export interface MockDatabase {
-  version: 2;
+  version: 3;
   roles: Role[];
   users: User[];
   assetClasses: AssetClass[];
@@ -21,6 +22,7 @@ export interface MockDatabase {
   requestTypes: RequestType[];
   requests: ServiceRequest[];
   dictionaries: Dictionary[];
+  attachments: Attachment[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -370,6 +372,7 @@ function seedRequests(): ServiceRequest[] {
       typeId: 'type-access',
       createdAt: daysAgo(1),
       resolutionDueAt: daysAhead(2),
+      attachmentIds: ['att-1042-1'],
       comments: [
         {
           id: 'comment-1042-1',
@@ -553,7 +556,7 @@ export function createSeedDatabase(): MockDatabase {
   });
 
   return {
-    version: 2,
+    version: 3,
     roles: SEED_ROLES.map((role) => ({ ...role })),
     users: SEED_USERS.map((user) => ({ ...user })),
     assetClasses: SEED_ASSET_CLASSES.map((assetClass) => ({
@@ -568,5 +571,27 @@ export function createSeedDatabase(): MockDatabase {
     })),
     requests: seedRequests(),
     dictionaries: SEED_DICTIONARIES.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
+    attachments: [
+      {
+        id: 'att-1042-1',
+        entityType: 'request',
+        entityId: 'req-1042',
+        fileName: 'printer-error.png',
+        mimeType: 'image/png',
+        size: 184320,
+        uploadedById: 'user-portal',
+        createdAt: daysAgo(1),
+      },
+      {
+        id: 'att-1038-1',
+        entityType: 'request',
+        entityId: 'req-1038',
+        fileName: 'cartridge-photo.jpg',
+        mimeType: 'image/jpeg',
+        size: 245760,
+        uploadedById: 'user-engineer-1',
+        createdAt: daysAgo(9),
+      },
+    ],
   };
 }

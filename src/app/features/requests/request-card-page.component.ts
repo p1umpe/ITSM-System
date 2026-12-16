@@ -14,6 +14,7 @@ import {
 } from '../../core/models/domain.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { RequestCardFacade } from '../../core/store/requests.facade';
+import { formatFileSize } from '../../core/utils/attachments';
 import { ViewStateComponent } from '../shared/view-state.component';
 import {
   DynamicFieldsComponent,
@@ -200,6 +201,23 @@ const SLA_LABELS: Record<SlaState, string> = {
             <p class="hint">Редактирование доступно администратору и инженеру ТП.</p>
           }
         </form>
+
+        @if (attachmentRows().length > 0) {
+          <section class="comments">
+            <h2>Вложения</h2>
+            <ul class="comment-list">
+              @for (attachment of attachmentRows(); track attachment.id) {
+                <li class="comment">
+                  <div class="comment-head">
+                    <b>{{ attachment.fileName }}</b>
+                    <span>{{ attachment.sizeLabel }}</span>
+                    <span>{{ attachment.date }} · {{ attachment.uploader }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
         <section class="comments">
           <h2>Переписка и комментарии</h2>
@@ -514,6 +532,17 @@ export class RequestCardPageComponent {
     }
     const done = request.status === 'resolved' || request.status === 'closed';
     return slaState(this.resolutionDue(), request.createdAt, done);
+  });
+
+  protected readonly attachmentRows = computed(() => {
+    const data = this.data();
+    return (data?.attachments ?? []).map((attachment) => ({
+      id: attachment.id,
+      fileName: attachment.fileName,
+      sizeLabel: formatFileSize(attachment.size),
+      date: formatDateTime(attachment.createdAt),
+      uploader: data?.users.find((user) => user.id === attachment.uploadedById)?.name ?? '—',
+    }));
   });
 
   protected readonly commentRows = computed(() => {

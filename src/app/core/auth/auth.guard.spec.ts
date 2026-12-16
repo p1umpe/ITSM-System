@@ -62,6 +62,27 @@ describe('auth guards and session', () => {
     expect(router.url).toBe('/portal/requests');
   });
 
+  it('portal user sees own request card with SLA and hides repair type in the new-request form', async () => {
+    await firstValueFrom(auth.login(CREDENTIALS.portal));
+
+    await harness.navigateByUrl('/portal/requests/req-1042');
+    await waitForText(harness, 'Решение до');
+    expect(harness.routeNativeElement?.textContent).not.toContain(
+      'Направил запрос в сетевой отдел',
+    );
+
+    await harness.navigateByUrl('/portal/new');
+    await waitForText(harness, 'Консультация');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Тикет на ремонт');
+  });
+
+  it('portal user opening a foreign request by direct URL gets not-found state', async () => {
+    await firstValueFrom(auth.login(CREDENTIALS.portal));
+    await harness.navigateByUrl('/portal/requests/req-1040');
+    await waitForText(harness, 'Заявка не найдена');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Запрос доступа к папке');
+  });
+
   it('redirects engineer away from administration to the workspace home', async () => {
     await firstValueFrom(auth.login(CREDENTIALS.engineer));
     await harness.navigateByUrl('/administration');
