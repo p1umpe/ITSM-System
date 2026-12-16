@@ -1,7 +1,17 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { ASSET_STATUS_LABELS, AssetStatus } from '../../core/models/domain.models';
+import { AssetsFacade } from '../../core/store/assets.facade';
+import { formatDate } from '../../core/utils/format-date';
 import { ViewStateComponent } from '../shared/view-state.component';
-import { viewStatus } from '../shared/view-status';
+
+const STATUS_CLASSES: Record<AssetStatus, string> = {
+  purchased: 'status-warning',
+  'in-stock': 'status-warning',
+  'in-use': 'status-success',
+  'in-repair': 'status-warning',
+  retired: 'status-danger',
+};
 
 @Component({
   selector: 'app-assets-page',
@@ -11,11 +21,12 @@ import { viewStatus } from '../shared/view-status';
     emptyTitle="Оборудования нет"
     emptyText="Список активов пуст."
     errorText="Не удалось загрузить оборудование."
+    (retryRequested)="facade.reload()"
   >
     <section class="metrics">
       <h1>Оборудование</h1>
       <div>
-        @for (item of totals; track item.label) {
+        @for (item of totals(); track item.label) {
           <article [class]="item.tone">
             <b>{{ item.label }}</b
             ><span>{{ item.value }}</span>
@@ -47,7 +58,7 @@ import { viewStatus } from '../shared/view-status';
             </tr>
           </thead>
           <tbody>
-            @for (asset of assets; track $index) {
+            @for (asset of assetRows(); track asset.inventoryId) {
               <tr>
                 <td>{{ asset.class }}</td>
                 <td>{{ asset.id }}</td>
@@ -61,7 +72,7 @@ import { viewStatus } from '../shared/view-status';
         </table>
       </div>
       <footer>
-        <span>Страница 1 из 10</span
+        <span>{{ pageLabel() }}</span
         ><button type="button" class="ui-btn ui-btn-secondary">Далее</button>
       </footer>
     </section>
@@ -249,42 +260,53 @@ import { viewStatus } from '../shared/view-status';
   `,
 })
 export class AssetsPageComponent {
-  protected readonly status = viewStatus();
+  protected readonly facade = inject(AssetsFacade);
+  protected readonly status = this.facade.status;
   protected readonly adding = signal(false);
   protected readonly fields = ['Класс', 'ID', 'Производитель', 'Модель', 'Дата поступления'];
-  protected readonly totals = [
-    { label: 'Классов', value: '14', tone: '' },
-    { label: 'Всего оборудования', value: '868', tone: 'orange' },
-    { label: 'В работе', value: '5', tone: 'purple' },
-    { label: 'В обработке', value: '12', tone: 'red' },
-  ];
-  protected readonly assets = Array.from({ length: 9 }, (_, index) => ({
-    class: 'Принтер',
-    id: '121321',
-    vendor: 'epson',
-    model: 'Ix 242',
-    date: [
-      '11/12/26',
-      '21/12/22',
-      '5/12/22',
-      '8/12/22',
-      '9/1/23',
-      '9/1/23',
-      '15/12/23',
-      '6/6/23',
-      '11/11/22',
-    ][index],
-    status:
-      index === 1 || index === 3 || index === 6
-        ? 'Списан'
-        : index === 8
-          ? 'В обработке'
-          : 'В работе',
-    statusClass:
-      index === 1 || index === 3 || index === 6
-        ? 'status-danger'
-        : index === 8
-          ? 'status-warning'
-          : 'status-success',
-  }));
+
+  private readonly data = this.facade.data;
+
+  protected readonly totals = computed(() => {
+    const assets = this.data()?.assets ?? [];
+    return [
+      { label: 'Классов', value: String(this.data()?.assetClasses.length ?? 0), tone: '' },
+      { label: 'Всего оборудования', value: String(assets.length), tone: 'orange' },
+      {
+        label: 'В эксплуатации',
+        value: String(assets.filter((asset) => asset.status === 'in-use').length),
+        tone: 'purple',
+      },
+      {
+        label: 'В ремонте',
+        value: String(assets.filter((asset) => asset.status === 'in-repair').length),
+        tone: 'red',
+      },
+    ];
+  });
+
+  protected readonly assetRows = computed(() => {
+    const data = this.data();
+    const className = (id: string) =>
+      data?.assetClasses.find((item) => item.id === id)?.name ?? '—';
+    return (data?.assets ?? []).map((asset) => ({
+      class: className(asset.assetClassId),
+      id: asset.inventoryId,
+      inventoryId: asset.inventoryId,
+      vendor: asset.vendor,
+      model: asset.model,
+      date: formatDate(asset.receivedAt),
+      status: ASSET_STATUS_LABELS[asset.status],
+      statusClass: STATUS_CLASSES[asset.status],
+    }));
+  });
+
+  protected readonly pageLabel = computed(() => {
+    const total = this.data()?.assets.length ?? 0;
+    return `Страница 1 из ${Math.max(1, Math.ceil(total / 9))}`;
+  });
+
+  constructor() {
+    this.facade.load();
+  }
 }

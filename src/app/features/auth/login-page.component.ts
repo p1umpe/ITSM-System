@@ -6,7 +6,7 @@ import { Component, signal } from '@angular/core';
     <div class="brand"><img src="/itsm-logo.png" alt="Логотип ITSM-системы" /></div>
     <section class="login-card">
       <h1>Войдите в систему</h1>
-      <label>Логин<input class="ui-field" value="wqalkjhgfdS@mail.ru" /></label
+      <label>Логин<input class="ui-field" placeholder="Введите e-mail" /></label
       ><label class="password-label"
         >Пароль<a href="#recovery">Восстановить</a>
         <div class="ui-password" [class.is-invalid]="invalid()">

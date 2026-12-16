@@ -1,0 +1,84 @@
+import { InjectionToken } from '@angular/core';
+import { Observable } from 'rxjs';
+import {
+  Asset,
+  AssetClass,
+  Comment,
+  DashboardSummary,
+  Dictionary,
+  Role,
+  ServiceRequest,
+  RequestType,
+  User,
+} from '../models/domain.models';
+
+export type CreateAssetInput = Omit<Asset, 'id'>;
+export type CreateRequestInput = Omit<
+  ServiceRequest,
+  'id' | 'number' | 'comments' | 'attachmentIds'
+> & {
+  comments?: Comment[];
+  attachmentIds?: string[];
+};
+export type CreateCommentInput = Pick<Comment, 'authorId' | 'body' | 'internal'>;
+
+export interface AssetsApi {
+  list(): Observable<Asset[]>;
+  listClasses(): Observable<AssetClass[]>;
+  getById(id: string): Observable<Asset>;
+  create(input: CreateAssetInput): Observable<Asset>;
+  update(id: string, patch: Partial<Omit<Asset, 'id'>>): Observable<Asset>;
+  delete(id: string): Observable<void>;
+}
+
+export interface RequestsApi {
+  list(): Observable<ServiceRequest[]>;
+  getById(id: string): Observable<ServiceRequest>;
+  create(input: CreateRequestInput): Observable<ServiceRequest>;
+  update(
+    id: string,
+    patch: Partial<Omit<ServiceRequest, 'id' | 'number'>>,
+  ): Observable<ServiceRequest>;
+  addComment(requestId: string, input: CreateCommentInput): Observable<Comment>;
+}
+
+export interface UsersApi {
+  list(): Observable<User[]>;
+  getById(id: string): Observable<User>;
+  /** Демо-пользователь рабочей сессии; в задаче №3 заменяется авторизацией. */
+  getCurrentUser(): Observable<User>;
+  listRoles(): Observable<Role[]>;
+}
+
+export interface DictionariesApi {
+  list(): Observable<Dictionary[]>;
+  getByCode(code: string): Observable<Dictionary>;
+  upsert(dictionary: Dictionary): Observable<Dictionary>;
+  delete(id: string): Observable<void>;
+}
+
+export interface RequestTypesApi {
+  list(): Observable<RequestType[]>;
+  getById(id: string): Observable<RequestType>;
+  upsert(requestType: RequestType): Observable<RequestType>;
+}
+
+export interface DashboardApi {
+  getSummary(): Observable<DashboardSummary>;
+}
+
+/**
+ * Контракт слоя данных. Компоненты и фасады зависят только от этого
+ * интерфейса: замена mock-реализации на HTTP-клиент выполняется
+ * сменой провайдера ITSM_API в app.config.ts.
+ */
+export interface ItsmApi {
+  assets: AssetsApi;
+  requests: RequestsApi;
+  users: UsersApi;
+  dictionaries: DictionariesApi;
+  requestTypes: RequestTypesApi;
+  dashboard: DashboardApi;
+}
+
+export const ITSM_API = new InjectionToken<ItsmApi>('ITSM_API');

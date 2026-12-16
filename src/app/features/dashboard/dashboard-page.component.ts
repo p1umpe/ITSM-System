@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { DashboardFacade } from '../../core/store/dashboard.facade';
 import { ViewStateComponent } from '../shared/view-state.component';
-import { viewStatus } from '../shared/view-status';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -11,10 +11,11 @@ import { viewStatus } from '../shared/view-status';
     emptyTitle="Нет данных"
     emptyText="Сводка появится, когда появятся активы и заявки."
     errorText="Не удалось загрузить сводку."
+    (retryRequested)="facade.reload()"
     ><section class="asset-summary">
       <h1>Текущий актив</h1>
       <div class="summary-grid">
-        @for (item of assets; track item.label) {
+        @for (item of assets(); track item.label) {
           <article>
             <mat-icon [class]="item.tone">{{ item.icon }}</mat-icon
             ><b>{{ item.value }}</b
@@ -26,7 +27,7 @@ import { viewStatus } from '../shared/view-status';
     <section class="small-card">
       <h1>Текущие заявки</h1>
       <div class="summary-grid two">
-        @for (item of currentRequests; track item.label) {
+        @for (item of currentRequests(); track item.label) {
           <article>
             <mat-icon [class]="item.tone">{{ item.icon }}</mat-icon
             ><b>{{ item.value }}</b
@@ -38,7 +39,7 @@ import { viewStatus } from '../shared/view-status';
     <section class="small-card">
       <h1>Заявки</h1>
       <div class="summary-grid two">
-        @for (item of requests; track item.label) {
+        @for (item of requests(); track item.label) {
           <article>
             <mat-icon [class]="item.tone">{{ item.icon }}</mat-icon
             ><b>{{ item.value }}</b
@@ -150,19 +151,72 @@ import { viewStatus } from '../shared/view-status';
   `,
 })
 export class DashboardPageComponent {
-  protected readonly status = viewStatus();
-  protected readonly assets = [
-    { icon: 'savings', value: '120', label: 'Закуплен', tone: '' },
-    { icon: 'inventory_2', value: '120', label: 'На складе', tone: 'orange' },
-    { icon: 'precision_manufacturing', value: '120', label: 'В эксплуатации', tone: 'orange' },
-    { icon: 'settings', value: '120', label: 'В ремонте', tone: 'green' },
-  ];
-  protected readonly currentRequests = [
-    { icon: 'inventory_2', value: '868', label: 'В обороте', tone: 'orange' },
-    { icon: 'pending_actions', value: '200', label: 'Требуют обработки', tone: 'purple' },
-  ];
-  protected readonly requests = [
-    { icon: 'account_circle', value: '31', label: 'Новая заявка', tone: '' },
-    { icon: 'assignment', value: '21', label: 'В обработке', tone: 'purple' },
-  ];
+  protected readonly facade = inject(DashboardFacade);
+  protected readonly status = this.facade.status;
+  private readonly summary = this.facade.data;
+
+  protected readonly assets = computed(() => {
+    const byStatus = this.summary()?.assetsByStatus;
+    return [
+      { icon: 'savings', value: String(byStatus?.purchased ?? 0), label: 'Закуплен', tone: '' },
+      {
+        icon: 'inventory_2',
+        value: String(byStatus?.['in-stock'] ?? 0),
+        label: 'На складе',
+        tone: 'orange',
+      },
+      {
+        icon: 'precision_manufacturing',
+        value: String(byStatus?.['in-use'] ?? 0),
+        label: 'В эксплуатации',
+        tone: 'orange',
+      },
+      {
+        icon: 'settings',
+        value: String(byStatus?.['in-repair'] ?? 0),
+        label: 'В ремонте',
+        tone: 'green',
+      },
+    ];
+  });
+
+  protected readonly currentRequests = computed(() => {
+    const summary = this.summary();
+    return [
+      {
+        icon: 'inventory_2',
+        value: String(summary?.openRequests ?? 0),
+        label: 'В обороте',
+        tone: 'orange',
+      },
+      {
+        icon: 'pending_actions',
+        value: String(summary?.newRequests ?? 0),
+        label: 'Требуют обработки',
+        tone: 'purple',
+      },
+    ];
+  });
+
+  protected readonly requests = computed(() => {
+    const byStatus = this.summary()?.requestsByStatus;
+    return [
+      {
+        icon: 'account_circle',
+        value: String(byStatus?.new ?? 0),
+        label: 'Новая заявка',
+        tone: '',
+      },
+      {
+        icon: 'assignment',
+        value: String(byStatus?.['in-progress'] ?? 0),
+        label: 'В обработке',
+        tone: 'purple',
+      },
+    ];
+  });
+
+  constructor() {
+    this.facade.load();
+  }
 }

@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { CurrentUserFacade } from '../core/store/users.facade';
 
 @Component({
   selector: 'app-shell',
@@ -28,7 +29,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     <section class="workarea">
       <header class="topbar">
         <div class="search-ghost"></div>
-        <div class="profile"><span>Администратор</span><i>А</i></div>
+        <div class="profile">
+          <span>{{ currentUserName() }}</span
+          ><i>{{ currentUserInitial() }}</i>
+        </div>
       </header>
       <main><router-outlet /></main>
     </section>
@@ -182,4 +186,14 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     }
   `,
 })
-export class AppShellComponent {}
+export class AppShellComponent {
+  private readonly currentUserFacade = inject(CurrentUserFacade);
+  private readonly currentUser = this.currentUserFacade.data;
+
+  protected readonly currentUserName = computed(() => this.currentUser()?.name ?? 'Пользователь');
+  protected readonly currentUserInitial = computed(() => this.currentUserName().charAt(0) || 'П');
+
+  constructor() {
+    this.currentUserFacade.load();
+  }
+}

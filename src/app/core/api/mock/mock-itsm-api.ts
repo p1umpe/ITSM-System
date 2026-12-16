@@ -1,0 +1,350 @@
+import { Observable, map, timer } from 'rxjs';
+import {
+  Asset,
+  AssetStatus,
+  Comment,
+  DashboardSummary,
+  Dictionary,
+  RequestStatus,
+  ServiceRequest,
+  RequestType,
+  User,
+} from '../../models/domain.models';
+import {
+  AssetsApi,
+  CreateAssetInput,
+  CreateCommentInput,
+  CreateRequestInput,
+  DashboardApi,
+  DictionariesApi,
+  ItsmApi,
+  RequestTypesApi,
+  RequestsApi,
+  UsersApi,
+} from '../api.interfaces';
+import { createSeedDatabase, MockDatabase } from './seed-data';
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface MockApiConfig {
+  storageKey: string;
+  latencyMs: number;
+  storage?: StorageLike;
+  /** Явная симуляция ошибок API (для демо и тестов). */
+  simulateError?: boolean;
+}
+
+export const DEFAULT_MOCK_API_CONFIG: MockApiConfig = {
+  storageKey: 'itsm-mock-db-v1',
+  latencyMs: 350,
+};
+
+export class MemoryStorage implements StorageLike {
+  private readonly data = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.data.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.data.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.data.delete(key);
+  }
+}
+
+function defaultStorage(): StorageLike {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : new MemoryStorage();
+  } catch {
+    return new MemoryStorage();
+  }
+}
+
+function clone<T>(value: T): T {
+  return typeof structuredClone === 'function'
+    ? structuredClone(value)
+    : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+function createId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1_000_000).toString(36)}`;
+}
+
+const ASSET_STATUSES: AssetStatus[] = ['purchased', 'in-stock', 'in-use', 'in-repair', 'retired'];
+const REQUEST_STATUSES: RequestStatus[] = ['new', 'in-progress', 'resolved', 'closed', 'cancelled'];
+
+/**
+ * Временная mock-реализация ItsmApi. Все операции имитируют сетевые
+ * запросы (задержка + опциональные ошибки) и пишут демо-состояние
+ * в localStorage, поэтому действия сохраняются после перезагрузки.
+ * Каждый раздел API — отдельный объект поверх общей базы данных.
+ */
+export class MockItsmApi implements ItsmApi {
+  readonly assets: AssetsApi;
+  readonly requests: RequestsApi;
+  readonly users: UsersApi;
+  readonly dictionaries: DictionariesApi;
+  readonly requestTypes: RequestTypesApi;
+  readonly dashboard: DashboardApi;
+
+  private readonly config: MockApiConfig;
+  private readonly storage: StorageLike;
+  private db: MockDatabase;
+
+  constructor(config: Partial<MockApiConfig> = {}) {
+    this.config = { ...DEFAULT_MOCK_API_CONFIG, ...config };
+    this.storage = this.config.storage ?? defaultStorage();
+    this.db = this.loadDatabase();
+
+    this.assets = {
+      list: () => this.simulate(() => this.db.assets),
+      listClasses: () => this.simulate(() => this.db.assetClasses),
+      getById: (id) => this.simulate(() => this.requireAsset(id)),
+      create: (input: CreateAssetInput) =>
+        this.simulate(() => {
+          if (this.db.assets.some((asset) => asset.inventoryId === input.inventoryId)) {
+            throw new Error(`Инвентарный номер уже используется: ${input.inventoryId}`);
+          }
+          const asset: Asset = { ...clone(input), id: createId('asset') };
+          this.db.assets = [asset, ...this.db.assets];
+          this.persist();
+          return asset;
+        }),
+      update: (id, patch) =>
+        this.simulate(() => {
+          const asset = this.requireAsset(id);
+          const updated: Asset = { ...asset, ...patch, id: asset.id };
+          this.db.assets = this.db.assets.map((item) => (item.id === id ? updated : item));
+          this.persist();
+          return updated;
+        }),
+      delete: (id) =>
+        this.simulate<void>(() => {
+          const asset = this.requireAsset(id);
+          if (asset.status !== 'purchased') {
+            throw new Error('Удаление доступно только для активов в статусе «Закуплен»');
+          }
+          this.db.assets = this.db.assets.filter((item) => item.id !== id);
+          this.persist();
+          return undefined;
+        }),
+    };
+
+    this.requests = {
+      list: () => this.simulate(() => this.db.requests),
+      getById: (id) => this.simulate(() => this.requireRequest(id)),
+      create: (input: CreateRequestInput) =>
+        this.simulate(() => {
+          const request: ServiceRequest = {
+            ...clone(input),
+            id: createId('req'),
+            number: this.nextRequestNumber(),
+            comments: input.comments ?? [],
+            attachmentIds: input.attachmentIds ?? [],
+            createdAt: input.createdAt || new Date().toISOString(),
+          };
+          this.db.requests = [request, ...this.db.requests];
+          this.persist();
+          return request;
+        }),
+      update: (id, patch) =>
+        this.simulate(() => {
+          const request = this.requireRequest(id);
+          const updated: ServiceRequest = {
+            ...request,
+            ...patch,
+            id: request.id,
+            number: request.number,
+          };
+          this.db.requests = this.db.requests.map((item) => (item.id === id ? updated : item));
+          this.persist();
+          return updated;
+        }),
+      addComment: (requestId, input: CreateCommentInput) =>
+        this.simulate(() => {
+          const request = this.requireRequest(requestId);
+          const comment: Comment = {
+            ...clone(input),
+            id: createId('comment'),
+            requestId,
+            createdAt: new Date().toISOString(),
+          };
+          const updated: ServiceRequest = { ...request, comments: [...request.comments, comment] };
+          this.db.requests = this.db.requests.map((item) =>
+            item.id === requestId ? updated : item,
+          );
+          this.persist();
+          return comment;
+        }),
+    };
+
+    this.users = {
+      list: () => this.simulate(() => this.db.users),
+      getById: (id) => this.simulate(() => this.requireUser(id)),
+      getCurrentUser: () => this.simulate(() => this.requireUser(this.db.currentUserId)),
+      listRoles: () => this.simulate(() => this.db.roles),
+    };
+
+    this.dictionaries = {
+      list: () => this.simulate(() => this.db.dictionaries),
+      getByCode: (code) =>
+        this.simulate(() => {
+          const dictionary = this.db.dictionaries.find((item) => item.code === code);
+          if (!dictionary) {
+            throw new Error(`Справочник не найден: ${code}`);
+          }
+          return dictionary;
+        }),
+      upsert: (dictionary: Dictionary) =>
+        this.simulate(() => {
+          const exists = this.db.dictionaries.some((item) => item.id === dictionary.id);
+          this.db.dictionaries = exists
+            ? this.db.dictionaries.map((item) =>
+                item.id === dictionary.id ? clone(dictionary) : item,
+              )
+            : [clone(dictionary), ...this.db.dictionaries];
+          this.persist();
+          return dictionary;
+        }),
+      delete: (id) =>
+        this.simulate<void>(() => {
+          if (!this.db.dictionaries.some((item) => item.id === id)) {
+            throw new Error(`Справочник не найден: ${id}`);
+          }
+          this.db.dictionaries = this.db.dictionaries.filter((item) => item.id !== id);
+          this.persist();
+          return undefined;
+        }),
+    };
+
+    this.requestTypes = {
+      list: () => this.simulate(() => this.db.requestTypes),
+      getById: (id) =>
+        this.simulate(() => {
+          const type = this.db.requestTypes.find((item) => item.id === id);
+          if (!type) {
+            throw new Error(`Тип заявки не найден: ${id}`);
+          }
+          return type;
+        }),
+      upsert: (requestType: RequestType) =>
+        this.simulate(() => {
+          const exists = this.db.requestTypes.some((item) => item.id === requestType.id);
+          this.db.requestTypes = exists
+            ? this.db.requestTypes.map((item) =>
+                item.id === requestType.id ? clone(requestType) : item,
+              )
+            : [clone(requestType), ...this.db.requestTypes];
+          this.persist();
+          return requestType;
+        }),
+    };
+
+    this.dashboard = {
+      getSummary: () =>
+        this.simulate<DashboardSummary>(() => {
+          const assetsByStatus = ASSET_STATUSES.reduce(
+            (acc, status) => ({
+              ...acc,
+              [status]: this.db.assets.filter((a) => a.status === status).length,
+            }),
+            {} as Record<AssetStatus, number>,
+          );
+          const requestsByStatus = REQUEST_STATUSES.reduce(
+            (acc, status) => ({
+              ...acc,
+              [status]: this.db.requests.filter((r) => r.status === status).length,
+            }),
+            {} as Record<RequestStatus, number>,
+          );
+          return {
+            assetsTotal: this.db.assets.length,
+            assetsByStatus,
+            requestsTotal: this.db.requests.length,
+            requestsByStatus,
+            openRequests: requestsByStatus.new + requestsByStatus['in-progress'],
+            newRequests: requestsByStatus.new,
+          };
+        }),
+    };
+  }
+
+  /** Сброс демо-состояния к исходным данным (для ручного тестирования). */
+  reset(): void {
+    this.db = createSeedDatabase();
+    this.persist();
+  }
+
+  private loadDatabase(): MockDatabase {
+    try {
+      const raw = this.storage.getItem(this.config.storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as MockDatabase;
+        if (
+          parsed &&
+          parsed.version === 1 &&
+          Array.isArray(parsed.assets) &&
+          Array.isArray(parsed.requests)
+        ) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Повреждённое хранилище — пересоздаём демо-данные.
+    }
+    const seed = createSeedDatabase();
+    this.storage.setItem(this.config.storageKey, JSON.stringify(seed));
+    return seed;
+  }
+
+  private persist(): void {
+    this.storage.setItem(this.config.storageKey, JSON.stringify(this.db));
+  }
+
+  private simulate<T>(operation: () => T): Observable<T> {
+    return timer(this.config.latencyMs).pipe(
+      map(() => {
+        if (this.config.simulateError) {
+          throw new Error('Mock API: смоделированная ошибка сервера');
+        }
+        return clone(operation());
+      }),
+    );
+  }
+
+  private requireAsset(id: string): Asset {
+    const asset = this.db.assets.find((item) => item.id === id);
+    if (!asset) {
+      throw new Error(`Актив не найден: ${id}`);
+    }
+    return asset;
+  }
+
+  private requireRequest(id: string): ServiceRequest {
+    const request = this.db.requests.find((item) => item.id === id);
+    if (!request) {
+      throw new Error(`Заявка не найдена: ${id}`);
+    }
+    return request;
+  }
+
+  private requireUser(id: string): User {
+    const user = this.db.users.find((item) => item.id === id);
+    if (!user) {
+      throw new Error(`Пользователь не найден: ${id}`);
+    }
+    return user;
+  }
+
+  private nextRequestNumber(): string {
+    const max = this.db.requests.reduce((acc, request) => {
+      const numeric = Number.parseInt(request.number.replace(/\D/g, ''), 10);
+      return Number.isNaN(numeric) ? acc : Math.max(acc, numeric);
+    }, 1000);
+    return `SD-${max + 1}`;
+  }
+}

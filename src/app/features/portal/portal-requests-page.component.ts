@@ -1,6 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
+import { REQUEST_STATUS_LABELS, RequestStatus } from '../../core/models/domain.models';
+import { PortalRequestsFacade } from '../../core/store/requests.facade';
 import { ViewStateComponent } from '../shared/view-state.component';
-import { viewStatus } from '../shared/view-status';
+
+const STATUS_CLASSES: Record<RequestStatus, string> = {
+  new: 'status-warning',
+  'in-progress': 'status-warning',
+  resolved: 'status-success',
+  closed: 'status-success',
+  cancelled: 'status-danger',
+};
 
 @Component({
   selector: 'app-portal-requests-page',
@@ -12,6 +21,7 @@ import { viewStatus } from '../shared/view-status';
       emptyTitle="Заявок нет"
       emptyText="Вы ещё не создавали заявки."
       errorText="Не удалось загрузить ваши заявки."
+      (retryRequested)="facade.reload()"
     >
       <div class="ui-table-wrap">
         <table class="ui-table">
@@ -23,16 +33,13 @@ import { viewStatus } from '../shared/view-status';
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>SD-1042</td>
-              <td>Нет доступа к принтеру</td>
-              <td class="status-warning">В обработке</td>
-            </tr>
-            <tr>
-              <td>SD-1038</td>
-              <td>Запрос доступа к папке</td>
-              <td class="status-success">Выполнено</td>
-            </tr>
+            @for (request of requestRows(); track request.id) {
+              <tr>
+                <td>{{ request.number }}</td>
+                <td>{{ request.subject }}</td>
+                <td [class]="request.statusClass">{{ request.status }}</td>
+              </tr>
+            }
           </tbody>
         </table>
       </div>
@@ -40,5 +47,21 @@ import { viewStatus } from '../shared/view-status';
   </section>`,
 })
 export class PortalRequestsPageComponent {
-  protected readonly status = viewStatus();
+  protected readonly facade = inject(PortalRequestsFacade);
+  protected readonly status = this.facade.status;
+  private readonly data = this.facade.data;
+
+  protected readonly requestRows = computed(() =>
+    (this.data() ?? []).map((request) => ({
+      id: request.id,
+      number: request.number,
+      subject: request.subject,
+      status: REQUEST_STATUS_LABELS[request.status],
+      statusClass: STATUS_CLASSES[request.status],
+    })),
+  );
+
+  constructor() {
+    this.facade.load();
+  }
 }

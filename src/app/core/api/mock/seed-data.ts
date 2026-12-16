@@ -1,0 +1,381 @@
+import {
+  AssetClass,
+  Dictionary,
+  Role,
+  ServiceRequest,
+  RequestType,
+  User,
+} from '../../models/domain.models';
+import { Asset } from '../../models/domain.models';
+
+export interface MockDatabase {
+  version: 1;
+  roles: Role[];
+  users: User[];
+  assetClasses: AssetClass[];
+  assets: Asset[];
+  requestTypes: RequestType[];
+  requests: ServiceRequest[];
+  dictionaries: Dictionary[];
+  currentUserId: string;
+  portalUserId: string;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * DAY_MS).toISOString();
+}
+
+function daysAhead(days: number): string {
+  return new Date(Date.now() + days * DAY_MS).toISOString();
+}
+
+export const SEED_ROLES: Role[] = [
+  { id: 'role-admin', code: 'administrator', name: 'Администратор' },
+  { id: 'role-engineer', code: 'engineer', name: 'Инженер ТП' },
+  { id: 'role-manager', code: 'manager', name: 'Руководитель' },
+  { id: 'role-portal', code: 'portal-user', name: 'Пользователь портала' },
+];
+
+export const SEED_USERS: User[] = [
+  { id: 'user-admin', name: 'Анна Соколова', email: 'admin@itsm.local', roleId: 'role-admin' },
+  {
+    id: 'user-engineer-1',
+    name: 'Алексей Борщ',
+    email: 'borch@itsm.local',
+    roleId: 'role-engineer',
+  },
+  {
+    id: 'user-engineer-2',
+    name: 'Даниил Данилов',
+    email: 'danilov@itsm.local',
+    roleId: 'role-engineer',
+  },
+  {
+    id: 'user-engineer-3',
+    name: 'Мария Ковалёва',
+    email: 'kovaleva@itsm.local',
+    roleId: 'role-engineer',
+  },
+  {
+    id: 'user-manager',
+    name: 'Игорь Лебедев',
+    email: 'lebedev@itsm.local',
+    roleId: 'role-manager',
+  },
+  { id: 'user-portal', name: 'Иванов Иван', email: 'ivanov@itsm.local', roleId: 'role-portal' },
+  {
+    id: 'user-portal-2',
+    name: 'Степанов Степан',
+    email: 'stepanov@itsm.local',
+    roleId: 'role-portal',
+  },
+];
+
+export const SEED_ASSET_CLASSES: AssetClass[] = [
+  {
+    id: 'class-printer',
+    name: 'Принтер',
+    attributes: [
+      { key: 'color', label: 'Цветная печать', type: 'checkbox' },
+      { key: 'paperFormat', label: 'Формат бумаги', type: 'text' },
+    ],
+  },
+  {
+    id: 'class-workstation',
+    name: 'Рабочая станция',
+    attributes: [
+      { key: 'cpu', label: 'Процессор', type: 'text', required: true },
+      { key: 'ramGb', label: 'Память, ГБ', type: 'number' },
+      { key: 'os', label: 'Операционная система', type: 'text' },
+    ],
+  },
+  {
+    id: 'class-monitor',
+    name: 'Монитор',
+    attributes: [{ key: 'diagonal', label: 'Диагональ, дюйм', type: 'number' }],
+  },
+];
+
+type AssetSeed = Pick<
+  Asset,
+  'inventoryId' | 'name' | 'assetClassId' | 'vendor' | 'model' | 'status'
+> &
+  Partial<Asset>;
+
+const ASSET_SEED: AssetSeed[] = [
+  {
+    inventoryId: '121321',
+    name: 'Принтер Epson L3250',
+    assetClassId: 'class-printer',
+    vendor: 'Epson',
+    model: 'L3250',
+    status: 'in-use',
+    warehouseId: 'warehouse-main',
+    receivedAt: daysAgo(320),
+    attributes: { color: true, paperFormat: 'A4' },
+  },
+  {
+    inventoryId: '121322',
+    name: 'Принтер Canon i-SENSYS',
+    assetClassId: 'class-printer',
+    vendor: 'Canon',
+    model: 'i-SENSYS MF445dw',
+    status: 'in-stock',
+    warehouseId: 'warehouse-main',
+    receivedAt: daysAgo(45),
+    attributes: {},
+  },
+  {
+    inventoryId: '221001',
+    name: 'Рабочая станция Dell OptiPlex',
+    assetClassId: 'class-workstation',
+    vendor: 'Dell',
+    model: 'OptiPlex 7090',
+    status: 'in-use',
+    departmentId: 'dept-it',
+    warehouseId: 'warehouse-main',
+    receivedAt: daysAgo(210),
+    attributes: { cpu: 'Core i5-10500', ramGb: 16, os: 'Windows 11' },
+  },
+  {
+    inventoryId: '221002',
+    name: 'Рабочая станция HP EliteDesk',
+    assetClassId: 'class-workstation',
+    vendor: 'HP',
+    model: 'EliteDesk 800 G6',
+    status: 'purchased',
+    receivedAt: daysAgo(3),
+    attributes: { cpu: 'Core i7-10700', ramGb: 32 },
+  },
+  {
+    inventoryId: '221003',
+    name: 'Рабочая станция Lenovo ThinkCentre',
+    assetClassId: 'class-workstation',
+    vendor: 'Lenovo',
+    model: 'ThinkCentre M70q',
+    status: 'in-repair',
+    receivedAt: daysAgo(400),
+    attributes: { cpu: 'Ryzen 5 PRO', ramGb: 16 },
+  },
+  {
+    inventoryId: '331001',
+    name: 'Монитор Samsung 24"',
+    assetClassId: 'class-monitor',
+    vendor: 'Samsung',
+    model: 'LS24C310',
+    status: 'in-use',
+    receivedAt: daysAgo(150),
+    attributes: { diagonal: 24 },
+  },
+  {
+    inventoryId: '331002',
+    name: 'Монитор LG UltraWide',
+    assetClassId: 'class-monitor',
+    vendor: 'LG',
+    model: '29WQ500',
+    status: 'in-stock',
+    warehouseId: 'warehouse-main',
+    receivedAt: daysAgo(20),
+    attributes: { diagonal: 29 },
+  },
+  {
+    inventoryId: '121323',
+    name: 'Принтер Epson EcoTank',
+    assetClassId: 'class-printer',
+    vendor: 'Epson',
+    model: 'EcoTank L3250',
+    status: 'retired',
+    receivedAt: daysAgo(900),
+    attributes: {},
+  },
+  {
+    inventoryId: '221004',
+    name: 'Рабочая станция Dell Precision',
+    assetClassId: 'class-workstation',
+    vendor: 'Dell',
+    model: 'Precision 3561',
+    status: 'in-use',
+    departmentId: 'dept-ops',
+    receivedAt: daysAgo(180),
+    attributes: { cpu: 'Core i7-11850H', ramGb: 32 },
+  },
+];
+
+export const SEED_REQUEST_TYPES: RequestType[] = [
+  {
+    id: 'type-repair',
+    code: 'repair',
+    name: 'Тикет на ремонт',
+    availableInPortal: false,
+    fields: [
+      {
+        key: 'asset',
+        label: 'Оборудование',
+        type: 'asset',
+        required: true,
+        dictionaryCode: 'assets',
+      },
+      {
+        key: 'faultDescription',
+        label: 'Описание неисправности',
+        type: 'textarea',
+        required: true,
+      },
+    ],
+  },
+  {
+    id: 'type-consultation',
+    code: 'consultation',
+    name: 'Консультация',
+    availableInPortal: true,
+    fields: [{ key: 'question', label: 'Вопрос', type: 'textarea', required: true }],
+  },
+  {
+    id: 'type-access',
+    code: 'access',
+    name: 'Доступ к ресурсу',
+    availableInPortal: true,
+    fields: [{ key: 'resource', label: 'Ресурс', type: 'text', required: true }],
+  },
+];
+
+export const SEED_DICTIONARIES: Dictionary[] = [
+  {
+    id: 'dict-warehouses',
+    code: 'warehouses',
+    name: 'Склады',
+    items: [
+      { id: 'warehouse-main', code: 'main', label: 'Основной склад', active: true },
+      { id: 'warehouse-reserve', code: 'reserve', label: 'Резервный склад', active: true },
+    ],
+  },
+  {
+    id: 'dict-locations',
+    code: 'locations',
+    name: 'Места хранения',
+    items: [
+      { id: 'location-office-101', code: 'office-101', label: 'Кабинет 101', active: true },
+      { id: 'location-office-204', code: 'office-204', label: 'Кабинет 204', active: true },
+    ],
+  },
+  {
+    id: 'dict-departments',
+    code: 'departments',
+    name: 'Подразделения',
+    items: [
+      { id: 'dept-it', code: 'it', label: 'ИТ-подразделение', active: true },
+      { id: 'dept-ops', code: 'ops', label: 'Эксплуатация', active: true },
+    ],
+  },
+];
+
+function seedRequests(): ServiceRequest[] {
+  const base = (
+    partial: Partial<ServiceRequest> & Pick<ServiceRequest, 'id' | 'number' | 'subject' | 'status'>,
+  ): ServiceRequest => ({
+    description: partial.subject,
+    typeId: 'type-consultation',
+    criticality: 'medium',
+    requesterId: 'user-portal',
+    assigneeId: null,
+    assetId: null,
+    createdAt: daysAgo(1),
+    comments: [],
+    attachmentIds: [],
+    ...partial,
+  });
+
+  return [
+    base({
+      id: 'req-1042',
+      number: 'SD-1042',
+      subject: 'Нет доступа к принтеру',
+      status: 'in-progress',
+      assigneeId: 'user-engineer-1',
+      typeId: 'type-access',
+      createdAt: daysAgo(1),
+      resolutionDueAt: daysAhead(2),
+    }),
+    base({
+      id: 'req-1041',
+      number: 'SD-1041',
+      subject: 'Не включается рабочая станция',
+      status: 'new',
+      typeId: 'type-repair',
+      assetId: 'asset-221003',
+      criticality: 'high',
+      createdAt: daysAgo(0),
+      responseDueAt: daysAhead(1),
+      resolutionDueAt: daysAhead(3),
+    }),
+    base({
+      id: 'req-1040',
+      number: 'SD-1040',
+      subject: 'Запрос доступа к папке',
+      requesterId: 'user-portal-2',
+      status: 'resolved',
+      assigneeId: 'user-engineer-2',
+      typeId: 'type-access',
+      createdAt: daysAgo(5),
+      comments: [
+        {
+          id: 'comment-1040-1',
+          requestId: 'req-1040',
+          authorId: 'user-engineer-2',
+          body: 'Доступ выдан, проверьте подключение.',
+          internal: false,
+          createdAt: daysAgo(4),
+        },
+      ],
+    }),
+    base({
+      id: 'req-1039',
+      number: 'SD-1039',
+      subject: 'Подскажите, как настроить VPN',
+      status: 'in-progress',
+      assigneeId: 'user-engineer-3',
+      createdAt: daysAgo(2),
+    }),
+    base({
+      id: 'req-1038',
+      number: 'SD-1038',
+      subject: 'Заменить картридж в принтере',
+      status: 'closed',
+      assigneeId: 'user-engineer-1',
+      typeId: 'type-repair',
+      assetId: 'asset-121321',
+      createdAt: daysAgo(9),
+    }),
+  ];
+}
+
+export function createSeedDatabase(): MockDatabase {
+  return {
+    version: 1,
+    roles: SEED_ROLES.map((role) => ({ ...role })),
+    users: SEED_USERS.map((user) => ({ ...user })),
+    assetClasses: SEED_ASSET_CLASSES.map((assetClass) => ({
+      ...assetClass,
+      attributes: assetClass.attributes.map((attribute) => ({ ...attribute })),
+    })),
+    assets: ASSET_SEED.map((asset, index) => ({
+      warehouseId: undefined,
+      locationId: undefined,
+      departmentId: undefined,
+      attributes: {},
+      receivedAt: daysAgo(30 + index * 7),
+      ...asset,
+      id: `asset-${asset.inventoryId}`,
+    })),
+    requestTypes: SEED_REQUEST_TYPES.map((type) => ({
+      ...type,
+      fields: type.fields.map((f) => ({ ...f })),
+    })),
+    requests: seedRequests(),
+    dictionaries: SEED_DICTIONARIES.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
+    currentUserId: 'user-admin',
+    portalUserId: 'user-portal',
+  };
+}

@@ -1,7 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { ITSM_API } from './core/api/api.interfaces';
+import { MemoryStorage, MockItsmApi } from './core/api/mock/mock-itsm-api';
 import { routes } from './app.routes';
+
+async function waitForText(harness: RouterTestingHarness, text: string): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    harness.fixture.detectChanges();
+    if (harness.routeNativeElement?.textContent?.includes(text)) {
+      return;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(
+    `Expected route to render "${text}", got: ${harness.routeNativeElement?.textContent ?? ''}`,
+  );
+}
 
 describe('application routes', () => {
   const paths = routes.map((route) => route.path);
@@ -18,26 +33,30 @@ describe('application routes', () => {
     expect(portal).toEqual(expect.arrayContaining(['', 'requests', 'new']));
   });
 
-  it('renders loading, empty and error states on every screen', async () => {
+  it('renders mock data on every screen through facades', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes, withComponentInputBinding())],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        {
+          provide: ITSM_API,
+          useFactory: () => new MockItsmApi({ storage: new MemoryStorage(), latencyMs: 0 }),
+        },
+      ],
     });
     const harness = await RouterTestingHarness.create();
     const screens = [
-      ['/dashboard?view=loading', 'Загрузка'],
-      ['/dashboard?view=empty', 'Нет данных'],
-      ['/dashboard?view=error', 'Не удалось загрузить сводку'],
-      ['/assets?view=empty', 'Оборудования нет'],
-      ['/requests?view=error', 'Не удалось загрузить заявки'],
-      ['/reports?view=loading', 'Загрузка'],
-      ['/administration?view=empty', 'Раздел пуст'],
-      ['/portal/requests?view=empty', 'Заявок нет'],
-      ['/portal/new?view=error', 'Не удалось открыть форму заявки'],
+      ['/dashboard', 'В эксплуатации'],
+      ['/assets', 'Epson'],
+      ['/requests', 'Заявки'],
+      ['/reports', 'Отчеты'],
+      ['/administration', 'Администрирование'],
+      ['/portal/requests', 'Мои заявки'],
+      ['/portal/new', 'Новая заявка'],
     ] as const;
 
     for (const [url, text] of screens) {
       await harness.navigateByUrl(url);
-      expect(harness.routeNativeElement?.textContent).toContain(text);
+      await waitForText(harness, text);
     }
   });
 });

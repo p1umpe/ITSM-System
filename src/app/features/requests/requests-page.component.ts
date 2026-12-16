@@ -1,7 +1,21 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import {
+  REQUEST_STATUS_LABELS,
+  RequestStatus,
+  ServiceRequest,
+} from '../../core/models/domain.models';
+import { RequestsFacade } from '../../core/store/requests.facade';
+import { formatDate } from '../../core/utils/format-date';
 import { ViewStateComponent } from '../shared/view-state.component';
-import { viewStatus } from '../shared/view-status';
+
+const STATUS_CLASSES: Record<RequestStatus, string> = {
+  new: 'status-danger',
+  'in-progress': 'status-warning',
+  resolved: 'status-success',
+  closed: 'status-success',
+  cancelled: '',
+};
 
 @Component({
   selector: 'app-requests-page',
@@ -18,6 +32,7 @@ import { viewStatus } from '../shared/view-status';
       emptyTitle="Заявок нет"
       emptyText="Очередь заявок пуста."
       errorText="Не удалось загрузить заявки."
+      (retryRequested)="facade.reload()"
     >
       <div class="ui-table-wrap">
         <table class="ui-table is-clickable">
@@ -32,7 +47,7 @@ import { viewStatus } from '../shared/view-status';
             </tr>
           </thead>
           <tbody>
-            @for (request of requests; track $index) {
+            @for (request of requestRows(); track request.id) {
               <tr tabindex="0" (click)="opened.set(request)" (keydown.enter)="opened.set(request)">
                 <td>{{ request.applicant }}</td>
                 <td>{{ request.vendor }}</td>
@@ -46,7 +61,7 @@ import { viewStatus } from '../shared/view-status';
         </table>
       </div>
       <footer>
-        <span>Страница 1 из 10</span
+        <span>{{ pageLabel() }}</span
         ><button type="button" class="ui-btn ui-btn-secondary">Далее</button>
       </footer>
     </app-view-state>
@@ -62,7 +77,11 @@ import { viewStatus } from '../shared/view-status';
             </div>
             <div class="form-row">
               ID
-              <div class="field"><input class="ui-field" value="321546" disabled /></div>
+              <div class="field"><input class="ui-field" [value]="request.id" disabled /></div>
+            </div>
+            <div class="form-row">
+              Тема
+              <div class="field">{{ request.request.subject }}</div>
             </div>
             <div class="form-row">
               Производитель
@@ -70,7 +89,7 @@ import { viewStatus } from '../shared/view-status';
             </div>
             <div class="form-row">
               Модель
-              <div class="field">Ix123</div>
+              <div class="field">{{ request.model }}</div>
             </div>
             <div class="form-row">
               Дата поступления
@@ -166,32 +185,47 @@ import { viewStatus } from '../shared/view-status';
   `,
 })
 export class RequestsPageComponent {
-  protected readonly status = viewStatus();
+  protected readonly facade = inject(RequestsFacade);
+  protected readonly status = this.facade.status;
   protected readonly opened = signal<RequestRow | null>(null);
-  protected readonly requests: RequestRow[] = Array.from({ length: 14 }, (_, index) => ({
-    applicant: index === 0 ? 'Иванов Иван' : 'Степанов Степан',
-    vendor: index === 0 ? 'Epson' : 'Canon',
-    id: index === 0 ? '121321' : '254687',
-    owner: index === 1 ? 'Алексей Борщ' : 'Данилов Даниил',
-    date: '11/12/26',
-    status:
-      index === 2 || index === 5 || index === 11
-        ? 'Требует обработки'
-        : index === 9
-          ? 'В обработке'
-          : 'Выполнено',
-    statusClass:
-      index === 2 || index === 5 || index === 11
-        ? 'status-danger'
-        : index === 9
-          ? 'status-warning'
-          : 'status-success',
-  }));
+
+  private readonly data = this.facade.data;
+
+  protected readonly requestRows = computed<RequestRow[]>(() => {
+    const data = this.data();
+    const userName = (id: string | null) =>
+      data?.users.find((user) => user.id === id)?.name ?? 'Не назначен';
+    return (data?.requests ?? []).map((request) => {
+      const asset = data?.assets.find((item) => item.id === request.assetId);
+      return {
+        request,
+        applicant: userName(request.requesterId),
+        vendor: asset?.vendor ?? '—',
+        model: asset?.model ?? '—',
+        id: request.number,
+        owner: userName(request.assigneeId),
+        date: formatDate(request.createdAt),
+        status: REQUEST_STATUS_LABELS[request.status],
+        statusClass: STATUS_CLASSES[request.status],
+      };
+    });
+  });
+
+  protected readonly pageLabel = computed(() => {
+    const total = this.data()?.requests.length ?? 0;
+    return `Страница 1 из ${Math.max(1, Math.ceil(total / 14))}`;
+  });
+
+  constructor() {
+    this.facade.load();
+  }
 }
 
 interface RequestRow {
+  request: ServiceRequest;
   applicant: string;
   vendor: string;
+  model: string;
   id: string;
   owner: string;
   date: string;

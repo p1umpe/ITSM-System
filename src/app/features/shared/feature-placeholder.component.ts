@@ -1,9 +1,9 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { DashboardFacade } from '../../core/store/dashboard.facade';
 import { ViewStateComponent } from './view-state.component';
-import { viewStatus } from './view-status';
 
 @Component({
   selector: 'app-feature-placeholder',
@@ -13,6 +13,7 @@ import { viewStatus } from './view-status';
     emptyTitle="Раздел пуст"
     [emptyText]="'В разделе «' + title() + '» пока нет записей.'"
     errorText="Не удалось загрузить раздел."
+    (retryRequested)="facade.reload()"
     ><header>
       <p>{{ eyebrow() }}</p>
       <h1>{{ title() }}</h1>
@@ -118,11 +119,16 @@ import { viewStatus } from './view-status';
   `,
 })
 export class FeaturePlaceholderComponent {
-  protected readonly status = viewStatus();
+  protected readonly facade = inject(DashboardFacade);
+  protected readonly status = this.facade.status;
   readonly eyebrow = input.required<string>();
   readonly title = input.required<string>();
   readonly description = input.required<string>();
   readonly icon = input.required<string>();
   readonly metric = input.required<string>();
   readonly metricLabel = input.required<string>();
+
+  constructor() {
+    this.facade.load();
+  }
 }

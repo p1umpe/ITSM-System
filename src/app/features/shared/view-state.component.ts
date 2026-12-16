@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ViewStatus } from './view-status';
 
 @Component({
@@ -37,14 +36,9 @@ export class ViewStateComponent {
   readonly emptyTitle = input('Список пуст');
   readonly emptyText = input('Записей пока нет.');
   readonly errorText = input('Произошла ошибка при загрузке. Повторите попытку.');
-
-  private readonly router = inject(Router);
+  readonly retryRequested = output<void>();
 
   protected retry(): void {
-    void this.router.navigate([], {
-      queryParams: { view: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    this.retryRequested.emit();
   }
 }

@@ -1,6 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { CRITICALITY_LABELS, Criticality } from '../../core/models/domain.models';
+import { RequestsFacade, RequestTypesFacade } from '../../core/store/requests.facade';
+import { PortalUserFacade } from '../../core/store/users.facade';
 import { ViewStateComponent } from '../shared/view-state.component';
-import { viewStatus } from '../shared/view-status';
 
 @Component({
   selector: 'app-portal-new-request-page',
@@ -12,21 +15,51 @@ import { viewStatus } from '../shared/view-status';
       emptyTitle="Форма недоступна"
       emptyText="Сейчас нельзя создать заявку."
       errorText="Не удалось открыть форму заявки."
+      (retryRequested)="typesFacade.reload()"
     >
-      <form>
-        <label>Тема<input class="ui-field" placeholder="Кратко опишите проблему" /></label>
+      <form (submit)="submit($event)">
         <label
-          >Описание<textarea class="ui-field" rows="4" placeholder="Что произошло"></textarea>
+          >Тип заявки
+          <select class="ui-field" (change)="typeId.set(selectValue($event))">
+            @for (type of availableTypes(); track type.id) {
+              <option [value]="type.id">{{ type.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >Тема<input
+            class="ui-field"
+            placeholder="Кратко опишите проблему"
+            [value]="subject()"
+            (input)="subject.set(inputValue($event))"
+        /></label>
+        <label
+          >Описание<textarea
+            class="ui-field"
+            rows="4"
+            placeholder="Что произошло"
+            [value]="description()"
+            (input)="description.set(inputValue($event))"
+          ></textarea>
         </label>
         <label
           >Критичность
-          <select class="ui-field">
-            <option>Низкая</option>
-            <option>Средняя</option>
-            <option>Высокая</option>
+          <select class="ui-field" (change)="criticality.set(criticalityValue($event))">
+            @for (option of criticalityOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
           </select></label
         >
-        <button type="button" class="ui-btn ui-btn-primary">Отправить</button>
+        @if (submitError()) {
+          <p class="ui-error">{{ submitError() }}</p>
+        }
+        <button
+          type="submit"
+          class="ui-btn ui-btn-primary"
+          [disabled]="submitting() || !portalUser()"
+        >
+          {{ submitting() ? 'Отправка…' : 'Отправить' }}
+        </button>
       </form>
     </app-view-state>
   </section>`,
@@ -53,5 +86,80 @@ import { viewStatus } from '../shared/view-status';
   `,
 })
 export class PortalNewRequestPageComponent {
-  protected readonly status = viewStatus();
+  protected readonly typesFacade = inject(RequestTypesFacade);
+  private readonly requestsFacade = inject(RequestsFacade);
+  private readonly portalUserFacade = inject(PortalUserFacade);
+  private readonly router = inject(Router);
+
+  protected readonly status = this.typesFacade.status;
+  private readonly types = this.typesFacade.data;
+  protected readonly portalUser = this.portalUserFacade.data;
+
+  protected readonly availableTypes = computed(() =>
+    (this.types() ?? []).filter((type) => type.availableInPortal),
+  );
+  protected readonly criticalityOptions = Object.entries(CRITICALITY_LABELS).map(
+    ([value, label]) => ({
+      value: value as Criticality,
+      label,
+    }),
+  );
+
+  protected readonly subject = signal('');
+  protected readonly description = signal('');
+  protected readonly criticality = signal<Criticality>('medium');
+  protected readonly typeId = signal('');
+  protected readonly submitting = signal(false);
+  protected readonly submitError = signal<string | null>(null);
+
+  constructor() {
+    this.typesFacade.load();
+    this.portalUserFacade.load();
+  }
+
+  protected inputValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+  }
+
+  protected selectValue(event: Event): string {
+    return (event.target as HTMLSelectElement).value;
+  }
+
+  protected criticalityValue(event: Event): Criticality {
+    return this.selectValue(event) as Criticality;
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    const userId = this.portalUser()?.id;
+    const typeId = this.typeId() || this.availableTypes()[0]?.id;
+    if (!userId || !typeId || !this.subject().trim() || !this.description().trim()) {
+      this.submitError.set('Заполните тему и описание заявки.');
+      return;
+    }
+    this.submitting.set(true);
+    this.submitError.set(null);
+    this.requestsFacade
+      .create({
+        subject: this.subject().trim(),
+        description: this.description().trim(),
+        typeId,
+        status: 'new',
+        criticality: this.criticality(),
+        requesterId: userId,
+        assigneeId: null,
+        assetId: null,
+        createdAt: new Date().toISOString(),
+      })
+      .subscribe({
+        next: () => {
+          this.submitting.set(false);
+          void this.router.navigateByUrl('/portal/requests');
+        },
+        error: (err: unknown) => {
+          this.submitting.set(false);
+          this.submitError.set(err instanceof Error ? err.message : 'Не удалось создать заявку');
+        },
+      });
+  }
 }
