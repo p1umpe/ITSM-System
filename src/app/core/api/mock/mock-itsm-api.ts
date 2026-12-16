@@ -1,7 +1,11 @@
 import { Observable, map, timer } from 'rxjs';
 import {
+  ASSET_STATUS_LABELS,
+  ASSET_STATUS_TRANSITIONS,
   Asset,
+  AssetHistoryEntry,
   AssetStatus,
+  assetStatusOnCreate,
   Comment,
   DashboardSummary,
   Dictionary,
@@ -131,13 +135,30 @@ export class MockItsmApi implements ItsmApi {
       list: () => this.simulate(() => this.db.assets),
       listClasses: () => this.simulate(() => this.db.assetClasses),
       getById: (id) => this.simulate(() => this.requireAsset(id)),
+      listHistory: (assetId) =>
+        this.simulate(() =>
+          this.db.assetHistory
+            .filter((entry) => entry.assetId === assetId)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        ),
       create: (input: CreateAssetInput) =>
         this.simulate(() => {
-          if (this.db.assets.some((asset) => asset.inventoryId === input.inventoryId)) {
-            throw new Error(`Инвентарный номер уже используется: ${input.inventoryId}`);
+          const inventoryId = input.inventoryId.trim();
+          if (inventoryId && this.db.assets.some((asset) => asset.inventoryId === inventoryId)) {
+            throw new Error(`Инвентарный номер уже используется: ${inventoryId}`);
           }
-          const asset: Asset = { ...clone(input), id: createId('asset') };
+          const asset: Asset = {
+            ...clone(input),
+            inventoryId,
+            status: assetStatusOnCreate({ inventoryId, warehouseId: input.warehouseId }),
+            id: createId('asset'),
+          };
           this.db.assets = [asset, ...this.db.assets];
+          this.appendHistory({
+            assetId: asset.id,
+            kind: 'created',
+            description: `Актив создан со статусом «${ASSET_STATUS_LABELS[asset.status]}»`,
+          });
           this.persist();
           return asset;
         }),
@@ -145,7 +166,56 @@ export class MockItsmApi implements ItsmApi {
         this.simulate(() => {
           const asset = this.requireAsset(id);
           const updated: Asset = { ...asset, ...patch, id: asset.id };
+          const inventoryId = updated.inventoryId.trim();
+          if (
+            inventoryId &&
+            this.db.assets.some((item) => item.id !== id && item.inventoryId === inventoryId)
+          ) {
+            throw new Error(`Инвентарный номер уже используется: ${inventoryId}`);
+          }
+          if (patch.status && patch.status !== asset.status) {
+            if (!ASSET_STATUS_TRANSITIONS[asset.status].includes(patch.status)) {
+              throw new Error(
+                `Переход «${ASSET_STATUS_LABELS[asset.status]}» → «${ASSET_STATUS_LABELS[patch.status]}» запрещён`,
+              );
+            }
+            if ((patch.status === 'in-stock' || patch.status === 'in-use') && !inventoryId) {
+              throw new Error(
+                `Для статуса «${ASSET_STATUS_LABELS[patch.status]}» требуется инвентарный номер`,
+              );
+            }
+          }
           this.db.assets = this.db.assets.map((item) => (item.id === id ? updated : item));
+          if (patch.status && patch.status !== asset.status) {
+            this.appendHistory({
+              assetId: id,
+              kind: 'status-changed',
+              description: `Статус изменён: «${ASSET_STATUS_LABELS[asset.status]}» → «${ASSET_STATUS_LABELS[patch.status]}»`,
+            });
+          }
+          if (
+            (patch.warehouseId !== undefined && patch.warehouseId !== asset.warehouseId) ||
+            (patch.locationId !== undefined && patch.locationId !== asset.locationId) ||
+            (patch.departmentId !== undefined && patch.departmentId !== asset.departmentId)
+          ) {
+            this.appendHistory({
+              assetId: id,
+              kind: 'moved',
+              description: 'Изменены склад, место или подразделение актива',
+            });
+          }
+          if (
+            !patch.status &&
+            patch.warehouseId === undefined &&
+            patch.locationId === undefined &&
+            patch.departmentId === undefined
+          ) {
+            this.appendHistory({
+              assetId: id,
+              kind: 'updated',
+              description: 'Изменены данные актива',
+            });
+          }
           this.persist();
           return updated;
         }),
@@ -156,6 +226,7 @@ export class MockItsmApi implements ItsmApi {
             throw new Error('Удаление доступно только для активов в статусе «Закуплен»');
           }
           this.db.assets = this.db.assets.filter((item) => item.id !== id);
+          this.db.assetHistory = this.db.assetHistory.filter((entry) => entry.assetId !== id);
           this.persist();
           return undefined;
         }),
@@ -312,7 +383,7 @@ export class MockItsmApi implements ItsmApi {
         const parsed = JSON.parse(raw) as MockDatabase;
         if (
           parsed &&
-          parsed.version === 1 &&
+          parsed.version === 2 &&
           Array.isArray(parsed.assets) &&
           Array.isArray(parsed.requests)
         ) {
@@ -329,6 +400,13 @@ export class MockItsmApi implements ItsmApi {
 
   private persist(): void {
     this.storage.setItem(this.config.storageKey, JSON.stringify(this.db));
+  }
+
+  private appendHistory(entry: Pick<AssetHistoryEntry, 'assetId' | 'kind' | 'description'>): void {
+    this.db.assetHistory = [
+      { ...entry, id: createId('hist'), createdAt: new Date().toISOString() },
+      ...this.db.assetHistory,
+    ];
   }
 
   private simulate<T>(operation: () => T): Observable<T> {

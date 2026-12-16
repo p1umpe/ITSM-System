@@ -18,12 +18,17 @@ export class DataStore<T> {
   private subscription: Subscription | null = null;
 
   protected constructor(
-    private readonly loader: () => Observable<T>,
+    private loader: () => Observable<T>,
     private readonly isEmpty: (value: T) => boolean = () => false,
   ) {
     this.status = this.statusSignal.asReadonly();
     this.data = this.dataSignal.asReadonly();
     this.error = this.errorSignal.asReadonly();
+  }
+
+  /** Замена загрузчика (например, для карточки по параметру id). */
+  protected setLoader(loader: () => Observable<T>): void {
+    this.loader = loader;
   }
 
   load(): void {

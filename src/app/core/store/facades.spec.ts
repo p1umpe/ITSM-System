@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { ITSM_API } from '../api/api.interfaces';
 import { AuthService } from '../auth/auth.service';
 import { MemoryStorage, MockItsmApi } from '../api/mock/mock-itsm-api';
-import { AssetsFacade } from './assets.facade';
+import { AssetCardFacade, AssetsFacade } from './assets.facade';
 import { DashboardFacade } from './dashboard.facade';
 import { PortalRequestsFacade } from './requests.facade';
 
@@ -51,6 +51,43 @@ describe('facades', () => {
     facade.reload();
     await flush();
     expect(facade.status()).toBe('error');
+  });
+
+  it('assets facade creates an asset with derived status and reloads the list', async () => {
+    configure();
+    const facade = TestBed.inject(AssetsFacade);
+    facade.load();
+    await flush();
+
+    const created = await firstValueFrom(
+      facade.createAsset({
+        inventoryId: '910001',
+        name: 'Новый принтер',
+        assetClassId: 'class-printer',
+        vendor: 'Epson',
+        model: 'L3250',
+        warehouseId: 'warehouse-main',
+        receivedAt: new Date().toISOString(),
+        attributes: {},
+      }),
+    );
+    await flush();
+
+    expect(created.status).toBe('in-stock');
+    expect(facade.data()?.assets.some((asset) => asset.id === created.id)).toBe(true);
+  });
+
+  it('asset card facade loads history and related requests', async () => {
+    configure();
+    const facade = TestBed.inject(AssetCardFacade);
+
+    facade.loadAsset('asset-121321');
+    await flush();
+
+    expect(facade.status()).toBe('ready');
+    expect(facade.data()?.asset.id).toBe('asset-121321');
+    expect(facade.data()?.history.length ?? 0).toBeGreaterThan(0);
+    expect(facade.data()?.requests.map((request) => request.number)).toEqual(['SD-1038']);
   });
 
   it('portal facade exposes only the authenticated portal user requests', async () => {

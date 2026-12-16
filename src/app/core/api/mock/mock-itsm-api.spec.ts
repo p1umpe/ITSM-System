@@ -107,6 +107,86 @@ describe('MockItsmApi', () => {
     ).rejects.toThrow(/Неверный/);
   });
 
+  it('derives the initial status on create and allows assets without inventory id', async () => {
+    const api = createApi();
+    const base = {
+      name: 'Принтер новый',
+      assetClassId: 'class-printer',
+      vendor: 'Epson',
+      model: 'L3250',
+      receivedAt: new Date().toISOString(),
+      attributes: {},
+    };
+
+    const stocked = await firstValueFrom(
+      api.assets.create({
+        ...base,
+        inventoryId: '900001',
+        status: 'purchased',
+        warehouseId: 'warehouse-main',
+      }),
+    );
+    expect(stocked.status).toBe('in-stock');
+
+    const purchased = await firstValueFrom(
+      api.assets.create({ ...base, name: 'Принтер без номера', inventoryId: '', status: 'in-use' }),
+    );
+    expect(purchased.status).toBe('purchased');
+
+    const anotherPurchased = await firstValueFrom(
+      api.assets.create({
+        ...base,
+        name: 'Ещё один без номера',
+        inventoryId: '',
+        status: 'in-use',
+      }),
+    );
+    expect(anotherPurchased.status).toBe('purchased');
+  });
+
+  it('records lifecycle history and rejects invalid transitions', async () => {
+    const api = createApi();
+    const created = await firstValueFrom(
+      api.assets.create({
+        inventoryId: '',
+        name: 'Актив для жизненного цикла',
+        assetClassId: 'class-printer',
+        vendor: 'Canon',
+        model: 'M445',
+        status: 'purchased',
+        receivedAt: new Date().toISOString(),
+        attributes: {},
+      }),
+    );
+
+    await expect(
+      firstValueFrom(api.assets.update(created.id, { status: 'in-use' })),
+    ).rejects.toThrow(/запрещён/);
+
+    await firstValueFrom(
+      api.assets.update(created.id, { inventoryId: '900002', warehouseId: 'warehouse-main' }),
+    );
+    await firstValueFrom(api.assets.update(created.id, { status: 'in-stock' }));
+    await firstValueFrom(api.assets.update(created.id, { name: 'Переименованный актив' }));
+
+    const history = await firstValueFrom(api.assets.listHistory(created.id));
+    const kinds = history.map((entry) => entry.kind);
+    expect(kinds).toContain('created');
+    expect(kinds).toContain('moved');
+    expect(kinds).toContain('status-changed');
+    expect(kinds).toContain('updated');
+  });
+
+  it('rejects assigning an inventory id already used by another asset', async () => {
+    const api = createApi();
+    const assets = await firstValueFrom(api.assets.list());
+    const [first, second] = assets;
+
+    await expect(
+      firstValueFrom(api.assets.update(second.id, { inventoryId: first.inventoryId })),
+    ).rejects.toThrow(/уже используется/);
+  });
+
   it('surfaces simulated errors to subscribers', async () => {
     const api = new MockItsmApi({
       storage: new MemoryStorage(),

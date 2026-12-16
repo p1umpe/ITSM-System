@@ -24,6 +24,26 @@ export const ASSET_STATUS_LABELS: Record<AssetStatus, string> = {
   retired: 'Списан',
 };
 
+/** Допустимые переходы жизненного цикла; из «Списан» переходов нет. */
+export const ASSET_STATUS_TRANSITIONS: Record<AssetStatus, AssetStatus[]> = {
+  purchased: ['in-stock', 'retired'],
+  'in-stock': ['in-use', 'in-repair', 'retired'],
+  'in-use': ['in-repair', 'in-stock', 'retired'],
+  'in-repair': ['in-use', 'in-stock', 'retired'],
+  retired: [],
+};
+
+/**
+ * Стартовый статус при создании: с инвентарным ID и складом —
+ * «На складе», без ID — «Закуплен».
+ */
+export function assetStatusOnCreate(input: {
+  inventoryId: string;
+  warehouseId?: string | null;
+}): AssetStatus {
+  return input.inventoryId.trim() && input.warehouseId ? 'in-stock' : 'purchased';
+}
+
 export type AssetAttributeFieldType =
   'text' | 'textarea' | 'number' | 'date' | 'dictionary' | 'checkbox';
 
@@ -33,6 +53,7 @@ export interface AssetAttributeDefinition {
   type: AssetAttributeFieldType;
   required?: boolean;
   unit?: string;
+  dictionaryCode?: string;
 }
 
 export interface AssetClass {

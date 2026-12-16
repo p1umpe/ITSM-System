@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import {
   Asset,
   AssetClass,
+  AssetHistoryEntry,
   Comment,
   DashboardSummary,
   Dictionary,
@@ -44,6 +45,7 @@ export interface AssetsApi {
   create(input: CreateAssetInput): Observable<Asset>;
   update(id: string, patch: Partial<Omit<Asset, 'id'>>): Observable<Asset>;
   delete(id: string): Observable<void>;
+  listHistory(assetId: string): Observable<AssetHistoryEntry[]>;
 }
 
 export interface RequestsApi {

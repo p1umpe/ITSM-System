@@ -1,5 +1,7 @@
 import {
+  ASSET_STATUS_LABELS,
   AssetClass,
+  AssetHistoryEntry,
   Dictionary,
   Role,
   ServiceRequest,
@@ -9,11 +11,12 @@ import {
 import { Asset } from '../../models/domain.models';
 
 export interface MockDatabase {
-  version: 1;
+  version: 2;
   roles: Role[];
   users: User[];
   assetClasses: AssetClass[];
   assets: Asset[];
+  assetHistory: AssetHistoryEntry[];
   requestTypes: RequestType[];
   requests: ServiceRequest[];
   dictionaries: Dictionary[];
@@ -86,7 +89,12 @@ export const SEED_ASSET_CLASSES: AssetClass[] = [
     attributes: [
       { key: 'cpu', label: 'Процессор', type: 'text', required: true },
       { key: 'ramGb', label: 'Память, ГБ', type: 'number' },
-      { key: 'os', label: 'Операционная система', type: 'text' },
+      {
+        key: 'os',
+        label: 'Операционная система',
+        type: 'dictionary',
+        dictionaryCode: 'operating-systems',
+      },
     ],
   },
   {
@@ -259,6 +267,15 @@ export const SEED_DICTIONARIES: Dictionary[] = [
     ],
   },
   {
+    id: 'dict-os',
+    code: 'operating-systems',
+    name: 'Операционные системы',
+    items: [
+      { id: 'os-windows-11', code: 'windows-11', label: 'Windows 11', active: true },
+      { id: 'os-linux', code: 'linux', label: 'Linux', active: true },
+    ],
+  },
+  {
     id: 'dict-departments',
     code: 'departments',
     name: 'Подразделения',
@@ -350,23 +367,49 @@ function seedRequests(): ServiceRequest[] {
 }
 
 export function createSeedDatabase(): MockDatabase {
+  const assets: Asset[] = ASSET_SEED.map((asset, index) => ({
+    warehouseId: undefined,
+    locationId: undefined,
+    departmentId: undefined,
+    attributes: {},
+    receivedAt: daysAgo(30 + index * 7),
+    ...asset,
+    id: `asset-${asset.inventoryId}`,
+  }));
+  const assetHistory: AssetHistoryEntry[] = assets.flatMap((asset) => {
+    const entries: AssetHistoryEntry[] = [
+      {
+        id: `hist-${asset.id}-created`,
+        assetId: asset.id,
+        kind: 'created',
+        description: `Актив создан со статусом «${ASSET_STATUS_LABELS[asset.status]}»`,
+        createdAt: asset.receivedAt,
+        authorId: 'user-admin',
+      },
+    ];
+    if (asset.warehouseId) {
+      entries.push({
+        id: `hist-${asset.id}-moved`,
+        assetId: asset.id,
+        kind: 'moved',
+        description: 'Актив размещён на складе',
+        createdAt: asset.receivedAt,
+        authorId: 'user-admin',
+      });
+    }
+    return entries;
+  });
+
   return {
-    version: 1,
+    version: 2,
     roles: SEED_ROLES.map((role) => ({ ...role })),
     users: SEED_USERS.map((user) => ({ ...user })),
     assetClasses: SEED_ASSET_CLASSES.map((assetClass) => ({
       ...assetClass,
       attributes: assetClass.attributes.map((attribute) => ({ ...attribute })),
     })),
-    assets: ASSET_SEED.map((asset, index) => ({
-      warehouseId: undefined,
-      locationId: undefined,
-      departmentId: undefined,
-      attributes: {},
-      receivedAt: daysAgo(30 + index * 7),
-      ...asset,
-      id: `asset-${asset.inventoryId}`,
-    })),
+    assets,
+    assetHistory,
     requestTypes: SEED_REQUEST_TYPES.map((type) => ({
       ...type,
       fields: type.fields.map((f) => ({ ...f })),
